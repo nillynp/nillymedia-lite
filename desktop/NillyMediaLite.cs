@@ -13,6 +13,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -227,6 +228,16 @@ namespace NillyMediaLite
         private static readonly SolidColorBrush AccentDangerBd = new SolidColorBrush(Color.FromRgb(116, 48, 58));
         private static readonly SolidColorBrush AccentAmber = new SolidColorBrush(Color.FromRgb(252, 150, 31)); // #FC961F
         private static readonly SolidColorBrush BorderSub = new SolidColorBrush(Color.FromRgb(54, 57, 61));     // #36393D
+        private static readonly Brush ControlHover = new SolidColorBrush(Color.FromRgb(50, 53, 56));
+        private static readonly Brush ControlPressed = new SolidColorBrush(Color.FromRgb(32, 34, 37));
+        private static readonly Brush ControlHoverBorder = new SolidColorBrush(Color.FromRgb(84, 89, 95));
+        private static readonly Brush PrimaryHover = new SolidColorBrush(Color.FromRgb(255, 169, 64));
+        private static readonly Brush PrimaryPressed = new SolidColorBrush(Color.FromRgb(229, 132, 20));
+        private static readonly ControlTemplate PillTemplate = MakeRoundedTemplate(false, false);
+        private static readonly ControlTemplate PrimaryTemplate = MakeRoundedTemplate(true, false);
+        private static readonly ControlTemplate TabTemplate = MakeRoundedTemplate(false, true);
+        private static readonly ControlTemplate HeroTemplate = MakeRoundedTemplate(false, false, 32);
+        private static readonly Style ButtonFocus = MakeFocusStyle();
 
         // Crisp 1.5px Vector Path Icons (Ariakit Minimal)
         private const string ICO_PLAY = "M 3,2 L 12,7.5 L 3,13 Z";
@@ -345,10 +356,15 @@ namespace NillyMediaLite
 
             StackPanel leftBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
             _btnModePlayer = MakeTabBtn(ICO_PLAY, "Player", true, true);
+            SetHint(_btnModePlayer, "Player", "Αναπαραγωγή βίντεο και ήχου");
             _btnModePlayer.Click += delegate { SwitchMode(0); };
             _btnModeRec = MakeTabBtn(ICO_MIC, "Recorder", false, false);
+            SetHint(_btnModeRec, "Recorder", "Ηχογράφηση ήχου σε WAV");
             _btnModeRec.Click += delegate { SwitchMode(1); };
+            _btnModePlayer.PreviewKeyDown += OnModeKeyDown;
+            _btnModeRec.PreviewKeyDown += OnModeKeyDown;
             Button btnOpen = MakePillBtn(MakeIconLabel(ICO_PLUS, "Open", FgText, false), 0, false);
+            SetHint(btnOpen, "Άνοιγμα αρχείων", "Άνοιγμα βίντεο ή ήχου (Ctrl+O)");
             btnOpen.Padding = new Thickness(10, 4, 10, 4);
             btnOpen.Margin = new Thickness(8, 0, 2, 0);
             btnOpen.Click += delegate { PromptOpenFiles(); };
@@ -374,13 +390,13 @@ namespace NillyMediaLite
             StackPanel rightBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             _btnPlaylistToggle = MakePillBtn(MakeIconLabel(ICO_LIST, "List", FgText, false), 0, false);
             _btnPlaylistToggle.Padding = new Thickness(9, 4, 9, 4);
-            _btnPlaylistToggle.ToolTip = "Playlist (P)";
+            SetHint(_btnPlaylistToggle, "Playlist", "Εμφάνιση / απόκρυψη λίστας (P)");
             _btnPlaylistToggle.Click += delegate { TogglePlaylist(); };
             _btnPin = MakePillBtn(MakeIcon(ICO_PIN, FgMuted, false), 30, false);
-            _btnPin.ToolTip = "Always on Top (T)";
+            SetHint(_btnPin, "Πάντα στην κορυφή", "Πάντα στην κορυφή (T)");
             _btnPin.Click += delegate { TogglePin(); };
             _btnFullscreen = MakePillBtn(MakeIcon(ICO_FULL, FgText, false), 30, false);
-            _btnFullscreen.ToolTip = "Fullscreen (F11)";
+            SetHint(_btnFullscreen, "Πλήρης οθόνη", "Πλήρης οθόνη (F11 · Esc για έξοδο)");
             _btnFullscreen.Click += delegate { ToggleFullscreen(); };
             rightBtns.Children.Add(_btnPlaylistToggle);
             rightBtns.Children.Add(_btnPin);
@@ -443,9 +459,16 @@ namespace NillyMediaLite
 
             // Minimal Audio/Empty Overlay
             _audioOverlay = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24) };
-            Border heroBadge = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(32), Background = BgBar, BorderBrush = BorderSub, BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center };
+            Button heroBadge = new Button
+            {
+                Width = 64, Height = 64, Background = BgBar, BorderBrush = BorderSub,
+                HorizontalAlignment = HorizontalAlignment.Center, Cursor = Cursors.Hand,
+                Template = HeroTemplate, FocusVisualStyle = ButtonFocus
+            };
             System.Windows.Shapes.Path bigIcon = new System.Windows.Shapes.Path { Data = Geometry.Parse(ICO_PLAY), Fill = AccentAmber, Width = 24, Height = 24, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
-            heroBadge.Child = bigIcon;
+            heroBadge.Content = bigIcon;
+            SetHint(heroBadge, "Αναπαραγωγή ή άνοιγμα αρχείου", "Άνοιγμα αρχείου ή αναπαραγωγή / παύση");
+            heroBadge.Click += delegate { if (_playlist.Count > 0) TogglePlayPause(); else PromptOpenFiles(); };
             _lblAudioTitle = new TextBlock { Text = "NillyMedia Lite", FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = FgText, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 4), TextAlignment = TextAlignment.Center };
             _lblAudioMeta = new TextBlock { Text = "Ρίξε βίντεο ή ήχο εδώ (MP4 · MOV · MKV · MP3 · WAV · FLAC) · 0 MB background RAM", FontSize = 12, Foreground = FgMuted, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
             _audioOverlay.Children.Add(heroBadge);
@@ -495,6 +518,7 @@ namespace NillyMediaLite
 
             _lblTimeCur = new TextBlock { Text = "00:00", Foreground = FgMuted, FontFamily = new FontFamily("Consolas"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             _seekSlider = new Slider { Minimum = 0, Maximum = 100, Value = 0, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true };
+            AutomationProperties.SetName(_seekSlider, "Θέση αναπαραγωγής");
             _seekSlider.PreviewMouseDown += delegate { _isSeeking = true; };
             _seekSlider.PreviewMouseUp += delegate
             {
@@ -515,14 +539,14 @@ namespace NillyMediaLite
             btnRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel transport = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            Button bPrev = MakePillBtn(MakeIcon(ICO_PREV, FgText, true), 34, false); bPrev.ToolTip = "Προηγούμενο"; bPrev.Click += delegate { PlayPrev(); };
-            Button bBack = MakePillBtn("-10s", 42, false); bBack.Click += delegate { SeekRelative(-10); };
+            Button bPrev = MakePillBtn(MakeIcon(ICO_PREV, FgText, true), 34, false); SetHint(bPrev, "Προηγούμενο", "Προηγούμενο στη λίστα"); bPrev.Click += delegate { PlayPrev(); };
+            Button bBack = MakePillBtn("-10s", 42, false); SetHint(bBack, "Πίσω 10 δευτερόλεπτα", null); bBack.Click += delegate { SeekRelative(-10); };
             _btnPlay = MakePillBtn(MakeIcon(ICO_PLAY, BgDarkInk, true), 46, true);
-            _btnPlay.ToolTip = "Play / Pause (Space)";
+            SetHint(_btnPlay, "Αναπαραγωγή / Παύση", "Αναπαραγωγή / Παύση (Space)");
             _btnPlay.Click += delegate { TogglePlayPause(); };
-            Button bFwd = MakePillBtn("+10s", 42, false); bFwd.Click += delegate { SeekRelative(10); };
-            Button bNext = MakePillBtn(MakeIcon(ICO_NEXT, FgText, true), 34, false); bNext.ToolTip = "Επόμενο"; bNext.Click += delegate { PlayNext(); };
-            Button bStop = MakePillBtn(MakeIcon(ICO_STOP, FgText, true), 34, false); bStop.ToolTip = "Stop"; bStop.Click += delegate { StopPlayback(); };
+            Button bFwd = MakePillBtn("+10s", 42, false); SetHint(bFwd, "Μπροστά 10 δευτερόλεπτα", null); bFwd.Click += delegate { SeekRelative(10); };
+            Button bNext = MakePillBtn(MakeIcon(ICO_NEXT, FgText, true), 34, false); SetHint(bNext, "Επόμενο", "Επόμενο στη λίστα"); bNext.Click += delegate { PlayNext(); };
+            Button bStop = MakePillBtn(MakeIcon(ICO_STOP, FgText, true), 34, false); SetHint(bStop, "Διακοπή αναπαραγωγής", null); bStop.Click += delegate { StopPlayback(); };
             transport.Children.Add(bPrev); transport.Children.Add(bBack); transport.Children.Add(_btnPlay);
             transport.Children.Add(bFwd); transport.Children.Add(bNext); transport.Children.Add(bStop);
             Grid.SetColumn(transport, 0);
@@ -530,13 +554,16 @@ namespace NillyMediaLite
 
             StackPanel rightCtrl = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             _btnSpeed = MakePillBtn("1.0×", 46, false);
+            SetHint(_btnSpeed, "Ταχύτητα αναπαραγωγής", null);
             _btnSpeed.Click += delegate { CycleSpeed(); };
             _btnLoop = MakePillBtn(MakeIconLabel(ICO_LOOP, "Loop", FgText, false), 62, false);
+            SetHint(_btnLoop, "Επανάληψη", "Ενεργοποίηση / απενεργοποίηση επανάληψης");
             _btnLoop.Click += delegate { ToggleLoop(); };
             _btnMute = MakePillBtn(MakeIcon(ICO_VOL, FgText, false), 34, false);
-            _btnMute.ToolTip = "Mute (M)";
+            SetHint(_btnMute, "Σίγαση", "Σίγαση / επαναφορά ήχου (M)");
             _btnMute.Click += delegate { ToggleMute(); };
             _volSlider = new Slider { Minimum = 0, Maximum = 1, Value = 0.85, Width = 88, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true };
+            SetHint(_volSlider, "Ένταση ήχου", null);
             _volSlider.ValueChanged += delegate
             {
                 _media.Volume = _volSlider.Value;
@@ -643,9 +670,23 @@ namespace NillyMediaLite
             _recorderRoot.Visibility = isRec ? Visibility.Visible : Visibility.Collapsed;
             _btnModePlayer.BorderBrush = isRec ? Brushes.Transparent : AccentAmber;
             _btnModePlayer.Foreground = isRec ? FgMuted : FgText;
+            _btnModePlayer.Content = MakeIconLabel(ICO_PLAY, "Player", _btnModePlayer.Foreground, true);
             _btnModeRec.BorderBrush = isRec ? AccentAmber : Brushes.Transparent;
             _btnModeRec.Foreground = isRec ? FgText : FgMuted;
+            _btnModeRec.Content = MakeIconLabel(ICO_MIC, "Recorder", _btnModeRec.Foreground, false);
+            _btnModePlayer.IsTabStop = !isRec;
+            _btnModeRec.IsTabStop = isRec;
             if (isRec) RefreshRecordingsList();
+        }
+
+        private void OnModeKeyDown(object sender, KeyEventArgs e)
+        {
+            int mode = e.Key == Key.Home ? 0 : e.Key == Key.End ? 1 :
+                (e.Key == Key.Left || e.Key == Key.Right) ? (sender == _btnModePlayer ? 1 : 0) : -1;
+            if (mode < 0) return;
+            SwitchMode(mode);
+            (mode == 0 ? _btnModePlayer : _btnModeRec).Focus();
+            e.Handled = true;
         }
 
         private void ToggleRecord()
@@ -999,22 +1040,68 @@ namespace NillyMediaLite
             return sp;
         }
 
-        private static ControlTemplate MakeRoundedTemplate(CornerRadius cr, Thickness borderTh)
+        private static ControlTemplate MakeRoundedTemplate(bool primary, bool tab, double radius = 6)
         {
             ControlTemplate ct = new ControlTemplate(typeof(Button));
             FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
             bd.Name = "bd";
-            bd.SetValue(Border.CornerRadiusProperty, cr);
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(tab ? 0 : radius));
             bd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
             bd.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
-            bd.SetValue(Border.BorderThicknessProperty, borderTh);
+            bd.SetValue(Border.BorderThicknessProperty, tab ? new Thickness(0, 0, 0, 2.5) : new Thickness(1));
             bd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
             FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.Name = "label";
             cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
             bd.AppendChild(cp);
             ct.VisualTree = bd;
+            MultiTrigger hover = new MultiTrigger();
+            hover.Conditions.Add(new Condition(Button.IsEnabledProperty, true));
+            hover.Conditions.Add(new Condition(Button.IsMouseOverProperty, true));
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, primary ? PrimaryHover : ControlHover, "bd"));
+            if (!tab && !primary) hover.Setters.Add(new Setter(Border.BorderBrushProperty, ControlHoverBorder, "bd"));
+            ct.Triggers.Add(hover);
+            MultiTrigger press = new MultiTrigger();
+            press.Conditions.Add(new Condition(Button.IsEnabledProperty, true));
+            press.Conditions.Add(new Condition(Button.IsPressedProperty, true));
+            press.Setters.Add(new Setter(Border.BackgroundProperty, primary ? PrimaryPressed : ControlPressed, "bd"));
+            press.Setters.Add(new Setter(ContentPresenter.MarginProperty, new Thickness(0, 1, 0, 0), "label"));
+            ct.Triggers.Add(press);
+            Trigger disabled = new Trigger { Property = Button.IsEnabledProperty, Value = false };
+            disabled.Setters.Add(new Setter(Border.OpacityProperty, 0.45, "bd"));
+            ct.Triggers.Add(disabled);
             return ct;
+        }
+
+        private static Style MakeFocusStyle()
+        {
+            Style style = new Style(typeof(Control));
+            ControlTemplate template = new ControlTemplate(typeof(Control));
+            FrameworkElementFactory ring = new FrameworkElementFactory(typeof(Border));
+            ring.SetValue(Border.BorderBrushProperty, AccentAmber);
+            ring.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+            ring.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            ring.SetValue(Border.MarginProperty, new Thickness(-2));
+            ring.SetValue(Border.IsHitTestVisibleProperty, false);
+            template.VisualTree = ring;
+            style.Setters.Add(new Setter(Control.TemplateProperty, template));
+            return style;
+        }
+
+        private static void SetHint(FrameworkElement control, string name, string detail)
+        {
+            AutomationProperties.SetName(control, name);
+            control.ToolTip = new ToolTip
+            {
+                Content = new TextBlock { Text = detail ?? name, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 },
+                Background = BgBar, Foreground = FgText, BorderBrush = BorderSub, Padding = new Thickness(8, 4, 8, 4)
+            };
+            ToolTipService.SetInitialShowDelay(control, 400);
+            ToolTipService.SetShowDuration(control, 5000);
+            ToolTipService.SetShowsToolTipOnKeyboardFocus(control, true);
+            ToolTipService.SetPlacement(control, PlacementMode.Bottom);
+            ToolTipService.SetVerticalOffset(control, 4);
         }
 
         private static Button MakeTabBtn(string iconData, string label, bool active, bool filled)
@@ -1025,7 +1112,7 @@ namespace NillyMediaLite
                 Foreground = active ? FgText : FgMuted,
                 Background = Brushes.Transparent,
                 BorderBrush = active ? AccentAmber : Brushes.Transparent,
-                Template = MakeRoundedTemplate(new CornerRadius(0), new Thickness(0, 0, 0, 2.5)),
+                Template = TabTemplate, FocusVisualStyle = ButtonFocus, IsTabStop = active,
                 Padding = new Thickness(12, 8, 12, 8),
                 Margin = new Thickness(2, 0, 2, 0),
                 FontSize = 12,
@@ -1043,13 +1130,18 @@ namespace NillyMediaLite
                 Background = primary ? AccentAmber : BgBtn,
                 Foreground = primary ? BgDarkInk : FgText,
                 BorderBrush = primary ? AccentAmber : BorderSub,
-                Template = MakeRoundedTemplate(new CornerRadius(6), new Thickness(1)),
+                Template = primary ? PrimaryTemplate : PillTemplate, FocusVisualStyle = ButtonFocus,
                 Margin = new Thickness(2, 0, 2, 0),
                 FontSize = 12,
                 FontWeight = primary ? FontWeights.Bold : FontWeights.SemiBold,
                 Cursor = Cursors.Hand
             };
             if (width > 0) b.Width = width;
+            string label = content as string;
+            StackPanel panel = content as StackPanel;
+            if (panel != null && panel.Children.Count > 1 && panel.Children[1] is TextBlock)
+                label = ((TextBlock)panel.Children[1]).Text;
+            if (!string.IsNullOrEmpty(label)) AutomationProperties.SetName(b, label);
             return b;
         }
     }
