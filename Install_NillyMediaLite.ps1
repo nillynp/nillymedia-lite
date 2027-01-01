@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 # NillyMedia Lite — Universal Windows 10/11 Installer (Zero Admin · Portable)
-# created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/
+# created by Nilly graphics — https://nillygraphics.com/
 # Ultra-Light Native Media Player & 1-Click Voice Recorder (Replaces WMP + Rec)
 # ============================================================================
 param(
@@ -17,7 +17,7 @@ $srcPath = Join-Path $root 'desktop\NillyMediaLite.cs'
 Write-Host ''
 Write-Host '  ============================================================' -ForegroundColor Cyan
 Write-Host '   NillyMedia Lite — Ultra-Light Media Player & Voice Recorder' -ForegroundColor White
-Write-Host '   created by Nilly graphics (Sotiris Christos)' -ForegroundColor DarkGray
+Write-Host '   created by Nilly graphics' -ForegroundColor DarkGray
 Write-Host '   https://nillygraphics.com/' -ForegroundColor DarkGray
 Write-Host '  ============================================================' -ForegroundColor Cyan
 Write-Host ''
@@ -26,7 +26,8 @@ Write-Host ''
 Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 
 # 2. Auto-compile NillyMediaLite.exe on any Windows 10/11 PC if missing or older than source
-$needBuild = (-not (Test-Path $exePath)) -or ((Test-Path $srcPath) -and ((Get-Item $srcPath).LastWriteTimeUtc -gt (Get-Item $exePath).LastWriteTimeUtc))
+$sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'desktop') -Filter '*.cs' -File)
+$needBuild = !(Test-Path $exePath) -or @($sources | Where-Object { $_.LastWriteTimeUtc -gt (Get-Item $exePath).LastWriteTimeUtc }).Count -gt 0
 if ($needBuild) {
     $fxDir = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
     if (-not (Test-Path "$fxDir\csc.exe")) { $fxDir = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319' }
@@ -35,13 +36,13 @@ if ($needBuild) {
     if (-not (Test-Path $csc)) { throw 'Δεν βρέθηκε ο .NET Framework 4.x C# compiler (csc.exe).' }
     Write-Host '  [1/3] Μεταγλώττιση NillyMediaLite.exe (100% Native WPF Host)...' -ForegroundColor Yellow
     $cscArgs = @(
-        '/nologo', '/target:winexe', '/optimize+', '/utf8output', "/out:$exePath",
-        '/r:System.dll', '/r:System.Core.dll',
+        '/noconfig', '/nologo', '/target:winexe', '/optimize+', '/utf8output', "/out:$exePath",
+        '/r:System.dll', '/r:System.Core.dll', '/r:System.Security.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
         "/r:$wpf\PresentationFramework.dll", "/r:$wpf\PresentationCore.dll", "/r:$wpf\WindowsBase.dll",
         "/r:$fxDir\System.Xaml.dll"
     )
-    if (Test-Path $icoPath) { $cscArgs += "/win32icon:$icoPath" }
-    $cscArgs += $srcPath
+    if (Test-Path $icoPath) { $cscArgs += "/win32icon:$icoPath", "/resource:$icoPath,NillyMediaLite.ico" }
+    foreach ($file in $sources) { $cscArgs += $file.FullName }
     & $csc @cscArgs
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $exePath)) {
         throw "Αποτυχία μεταγλώττισης NillyMediaLite.exe (exit $LASTEXITCODE)"
@@ -76,7 +77,7 @@ Set-ItemProperty -Path "$appKey\shell\open\command" -Name '(Default)' -Value $op
 $capKey = 'HKCU:\Software\NillyGraphics\NillyMediaLite\Capabilities'
 New-Item -Path "$capKey\FileAssociations" -Force | Out-Null
 Set-ItemProperty -Path $capKey -Name 'ApplicationName' -Value 'NillyMedia Lite'
-Set-ItemProperty -Path $capKey -Name 'ApplicationDescription' -Value 'Ultra-Light Native Media Player & 1-Click Voice Recorder — created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/'
+Set-ItemProperty -Path $capKey -Name 'ApplicationDescription' -Value 'Ultra-Light Native Media Player & 1-Click Voice Recorder — created by Nilly graphics — https://nillygraphics.com/'
 
 $mediaExts = @('.mp4','.m4v','.mov','.wmv','.avi','.mkv','.webm','.mp3','.wav','.m4a','.aac','.wma','.flac','.ogg')
 foreach ($ext in $mediaExts) {

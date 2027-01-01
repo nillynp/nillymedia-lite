@@ -1,6 +1,6 @@
-// ============================================================================
+﻿// ============================================================================
 // NillyMedia Lite — Ultra-Light Native Windows Media Player & Voice Recorder
-// created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/
+// created by Nilly graphics — https://nillygraphics.com/
 // Strictly C# 5 compatible (.NET Framework 4.x csc.exe — 0 external DLLs)
 // Replaces Windows Media Player (36.3 MB) + Sound Recorder (9.5 MB) in ~55 KB!
 // ============================================================================
@@ -25,12 +25,12 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("NillyMedia Lite")]
-[assembly: AssemblyDescription("Ultra-Light Native Media Player & 1-Click Voice Recorder — created by Nilly graphics (Sotiris Christos)")]
-[assembly: AssemblyCompany("Nilly graphics (Sotiris Christos) — https://nillygraphics.com/")]
+[assembly: AssemblyDescription("Ultra-Light Native Media Player & 1-Click Voice Recorder — created by Nilly graphics")]
+[assembly: AssemblyCompany("Nilly graphics — https://nillygraphics.com/")]
 [assembly: AssemblyProduct("NillyMedia Lite")]
-[assembly: AssemblyCopyright("Copyright (c) 2026 Nilly graphics (Sotiris Christos)")]
-[assembly: AssemblyVersion("1.0.6.0")]
-[assembly: AssemblyFileVersion("1.0.6.0")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Nilly graphics")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace NillyMediaLite
 {
@@ -64,13 +64,13 @@ namespace NillyMediaLite
         [DllImport("winmm.dll")]
         public static extern uint waveInGetNumDevs();
 
-        public static void SetDarkTitleBar(Window w)
+        public static void SetDarkTitleBar(Window w,bool dark=true)
         {
             try
             {
                 IntPtr hwnd = new WindowInteropHelper(w).Handle;
                 if (hwnd == IntPtr.Zero) return;
-                int val = 1;
+                int val = dark?1:0;
                 if (DwmSetWindowAttribute(hwnd, 20, ref val, 4) != 0)
                     DwmSetWindowAttribute(hwnd, 19, ref val, 4);
             }
@@ -202,7 +202,7 @@ namespace NillyMediaLite
     // ========================================================================
     // 3. MAIN ULTRA-LIGHT MEDIA PLAYER & RECORDER WINDOW (100% Native WPF)
     // ========================================================================
-    internal class MainWindow : Window
+    internal sealed partial class MainWindow : Window
     {
         private static readonly HashSet<string> MediaExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -215,21 +215,21 @@ namespace NillyMediaLite
         };
 
         // Brushes (Ariakit Charcoal + Nilly Orange #FC961F palette)
-        private static readonly SolidColorBrush BgWindow = new SolidColorBrush(Color.FromRgb(29, 31, 32));   // #1D1F20
-        private static readonly SolidColorBrush BgBar = new SolidColorBrush(Color.FromRgb(34, 36, 38));      // #222426
-        private static readonly SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(39, 41, 43));     // #27292B
-        private static readonly SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(39, 41, 43));      // #27292B
+        private readonly SolidColorBrush BgWindow = new SolidColorBrush(Color.FromRgb(29, 31, 32));   // #1D1F20
+        private readonly SolidColorBrush BgBar = new SolidColorBrush(Color.FromRgb(34, 36, 38));      // #222426
+        private readonly SolidColorBrush BgCard = new SolidColorBrush(Color.FromRgb(39, 41, 43));     // #27292B
+        private readonly SolidColorBrush BgBtn = new SolidColorBrush(Color.FromRgb(39, 41, 43));      // #27292B
         private static readonly SolidColorBrush BgDarkInk = new SolidColorBrush(Color.FromRgb(20, 21, 23));
-        private static readonly SolidColorBrush FgText = new SolidColorBrush(Color.FromRgb(242, 244, 247));
-        private static readonly SolidColorBrush FgMuted = new SolidColorBrush(Color.FromRgb(154, 160, 168));
-        private static readonly SolidColorBrush AccentGreen = new SolidColorBrush(Color.FromRgb(166, 226, 46));
-        private static readonly SolidColorBrush AccentDanger = new SolidColorBrush(Color.FromRgb(240, 104, 118));
-        private static readonly SolidColorBrush AccentDangerBg = new SolidColorBrush(Color.FromRgb(46, 28, 32));
-        private static readonly SolidColorBrush AccentDangerBd = new SolidColorBrush(Color.FromRgb(116, 48, 58));
+        private readonly SolidColorBrush FgText = new SolidColorBrush(Color.FromRgb(242, 244, 247));
+        private readonly SolidColorBrush FgMuted = new SolidColorBrush(Color.FromRgb(154, 160, 168));
+        private readonly SolidColorBrush AccentGreen = new SolidColorBrush(Color.FromRgb(166, 226, 46));
+        private readonly SolidColorBrush AccentDanger = new SolidColorBrush(Color.FromRgb(240, 104, 118));
+        private readonly SolidColorBrush AccentDangerBg = new SolidColorBrush(Color.FromRgb(46, 28, 32));
+        private readonly SolidColorBrush AccentDangerBd = new SolidColorBrush(Color.FromRgb(116, 48, 58));
         private static readonly SolidColorBrush AccentAmber = new SolidColorBrush(Color.FromRgb(252, 150, 31)); // #FC961F
-        private static readonly SolidColorBrush BorderSub = new SolidColorBrush(Color.FromRgb(54, 57, 61));     // #36393D
-        private static readonly Brush ControlHover = new SolidColorBrush(Color.FromRgb(50, 53, 56));
-        private static readonly Brush ControlPressed = new SolidColorBrush(Color.FromRgb(32, 34, 37));
+        private readonly SolidColorBrush BorderSub = new SolidColorBrush(Color.FromRgb(54, 57, 61));     // #36393D
+        private static readonly Brush ControlHover = new SolidColorBrush(Color.FromArgb(32,252,150,31));
+        private static readonly Brush ControlPressed = new SolidColorBrush(Color.FromArgb(52,252,150,31));
         private static readonly Brush ControlHoverBorder = new SolidColorBrush(Color.FromRgb(84, 89, 95));
         private static readonly Brush PrimaryHover = new SolidColorBrush(Color.FromRgb(255, 169, 64));
         private static readonly Brush PrimaryPressed = new SolidColorBrush(Color.FromRgb(229, 132, 20));
@@ -293,18 +293,15 @@ namespace NillyMediaLite
         private int _speedIdx = 2;
         private DispatcherTimer _timer;
 
-        private static string RecordingsDir
-        {
-            get { return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Sound Recordings"); }
-        }
-
-        public MainWindow(string[] args)
-        {
+        public MainWindow(string[] args):this(args,null){}
+        internal MainWindow(string[] args,FileStream lease) {
+            _lease=lease;
+            if(lease!=null && NillyShellAI.AccountScope.CanPersist)_owner=NillyShellAI.AccountScope.Key;
             this.Title = "NillyMedia Lite";
-            this.Width = 880;
-            this.Height = 560;
-            this.MinWidth = 620;
-            this.MinHeight = 420;
+            this.Width = 1100;
+            this.Height = 710;
+            this.MinWidth = 740;
+            this.MinHeight = 480;
             this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             this.Background = BgWindow;
             this.AllowDrop = true;
@@ -316,8 +313,12 @@ namespace NillyMediaLite
             }
             catch { }
 
+            UseLayoutRounding=true;
+            TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
             BuildUI();
-            this.SourceInitialized += delegate { Native.SetDarkTitleBar(this); };
+            SetPalette(true);
+            LoadSettings();
+            this.SourceInitialized += delegate { Native.SetDarkTitleBar(this,_dark); };
             this.Drop += OnFilesDropped;
             this.DragOver += delegate(object s, DragEventArgs e)
             {
@@ -326,7 +327,15 @@ namespace NillyMediaLite
             };
             this.KeyDown += OnWindowKeyDown;
             this.StateChanged += delegate { SyncTimerState(); };
-            this.Closing += delegate { if (_timer != null) _timer.Stop(); _rec.Cancel(); try { _media.Stop(); _media.Close(); } catch { } };
+            this.Closing += delegate(object sender,System.ComponentModel.CancelEventArgs e) {
+                if(_rec.IsRecording){
+                    if(MessageBox.Show(this,"Να σταματήσει και να αποθηκευτεί η ηχογράφηση πριν κλείσεις;","NillyMedia Lite",MessageBoxButton.YesNo, MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){e.Cancel=true;return;}
+                    ToggleRecord();
+                    if(_rec.IsRecording || _lblRecStatus.Foreground!=AccentGreen){e.Cancel=true;return;}
+                }
+                if(!ReloadProfile && Member && !SaveSettings())MessageBox.Show(this,"Οι ρυθμίσεις δεν αποθηκεύτηκαν.","NillyMedia Lite");
+                if(_timer!=null)_timer.Stop(); _rec.Cancel(); try{_media.Stop();_media.Close();}catch{}
+            };
 
             _timer = new DispatcherTimer();
             _timer.Interval = TimeSpan.FromMilliseconds(120);
@@ -343,40 +352,41 @@ namespace NillyMediaLite
 
         private void BuildUI()
         {
-            Grid shell = new Grid();
-            shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) });
+            Grid shell = new Grid { Background=BgWindow };
+            shell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             // 1. Top Slim Ariakit Header Bar (bottom-indicator tabs + crisp vector icons)
             Border topWrap = new Border { Background = BgBar, BorderBrush = BorderSub, BorderThickness = new Thickness(0, 0, 0, 1) };
-            _topBar = new Grid { Background = BgBar };
+            _topBar = new Grid { Background = BgBar, Height=61 };
             _topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             _topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel leftBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
-            _btnModePlayer = MakeTabBtn(ICO_PLAY, "Player", true, true);
-            SetHint(_btnModePlayer, "Player", "Αναπαραγωγή βίντεο και ήχου");
+            _btnModePlayer = MakeTabBtn(ICO_PLAY, "Αναπαραγωγή", true, true);
+            SetHint(_btnModePlayer, "Αναπαραγωγή", "Αναπαραγωγή βίντεο και ήχου");
             _btnModePlayer.Click += delegate { SwitchMode(0); };
-            _btnModeRec = MakeTabBtn(ICO_MIC, "Recorder", false, false);
-            SetHint(_btnModeRec, "Recorder", "Ηχογράφηση ήχου σε WAV");
+            _btnModeRec = MakeTabBtn(ICO_MIC, "Ηχογράφηση", false, false);
+            SetHint(_btnModeRec, "Ηχογράφηση", "Ηχογράφηση ήχου σε WAV");
             _btnModeRec.Click += delegate { SwitchMode(1); };
             _btnModePlayer.PreviewKeyDown += OnModeKeyDown;
             _btnModeRec.PreviewKeyDown += OnModeKeyDown;
-            Button btnOpen = MakePillBtn(MakeIconLabel(ICO_PLUS, "Open", FgText, false), 0, false);
+            Button btnOpen = MakePillBtn(MakeIconLabel(ICO_PLUS, "Άνοιγμα", FgText, false), 0, false);
             SetHint(btnOpen, "Άνοιγμα αρχείων", "Άνοιγμα βίντεο ή ήχου (Ctrl+O)");
             btnOpen.Padding = new Thickness(10, 4, 10, 4);
             btnOpen.Margin = new Thickness(8, 0, 2, 0);
             btnOpen.Click += delegate { PromptOpenFiles(); };
+            AddBrand(leftBtns);
             leftBtns.Children.Add(_btnModePlayer);
             leftBtns.Children.Add(_btnModeRec);
-            leftBtns.Children.Add(btnOpen);
+
             Grid.SetColumn(leftBtns, 0);
             _topBar.Children.Add(leftBtns);
 
             _lblNowPlaying = new TextBlock
             {
-                Text = "Drop Video/Audio or click Open",
+                Text = "",
                 Foreground = FgMuted,
                 FontFamily = new FontFamily("Segoe UI"),
                 FontSize = 12,
@@ -388,19 +398,21 @@ namespace NillyMediaLite
             _topBar.Children.Add(_lblNowPlaying);
 
             StackPanel rightBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            _btnPlaylistToggle = MakePillBtn(MakeIconLabel(ICO_LIST, "List", FgText, false), 0, false);
+            _btnPlaylistToggle = MakePillBtn(MakeIconLabel(ICO_LIST, "Λίστα", FgText, false), 0, false);
             _btnPlaylistToggle.Padding = new Thickness(9, 4, 9, 4);
-            SetHint(_btnPlaylistToggle, "Playlist", "Εμφάνιση / απόκρυψη λίστας (P)");
+            SetHint(_btnPlaylistToggle, "Λίστα αναπαραγωγής", "Εμφάνιση / απόκρυψη λίστας (P)");
             _btnPlaylistToggle.Click += delegate { TogglePlaylist(); };
-            _btnPin = MakePillBtn(MakeIcon(ICO_PIN, FgMuted, false), 30, false);
+            _btnPin = MakePillBtn(MakeIcon(ICO_PIN, FgMuted, false), 36, false);
             SetHint(_btnPin, "Πάντα στην κορυφή", "Πάντα στην κορυφή (T)");
             _btnPin.Click += delegate { TogglePin(); };
-            _btnFullscreen = MakePillBtn(MakeIcon(ICO_FULL, FgText, false), 30, false);
+            _btnFullscreen = MakePillBtn(MakeIcon(ICO_FULL, FgText, false), 36, false);
             SetHint(_btnFullscreen, "Πλήρης οθόνη", "Πλήρης οθόνη (F11 · Esc για έξοδο)");
             _btnFullscreen.Click += delegate { ToggleFullscreen(); };
+            rightBtns.Children.Add(btnOpen);
             rightBtns.Children.Add(_btnPlaylistToggle);
             rightBtns.Children.Add(_btnPin);
             rightBtns.Children.Add(_btnFullscreen);
+            AddAccount(rightBtns,btnOpen);
             Grid.SetColumn(rightBtns, 2);
             _topBar.Children.Add(rightBtns);
 
@@ -434,7 +446,7 @@ namespace NillyMediaLite
             stage.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             stage.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            Border videoHost = new Border { Background = Brushes.Black, ClipToBounds = true };
+            Border videoHost = _videoHost = new Border { Background = BgWindow, ClipToBounds = true };
             Grid videoGrid = new Grid();
 
             _media = new MediaElement
@@ -451,6 +463,8 @@ namespace NillyMediaLite
                 _isPlaying = false;
                 _btnPlay.Content = MakeIcon(ICO_PLAY, BgDarkInk, true);
                 SyncTimerState();
+                _videoHost.Background=BgWindow;
+                _openHero.Visibility=Visibility.Visible;
                 _lblAudioTitle.Text = "Αδυναμία αναπαραγωγής αρχείου";
                 _lblAudioMeta.Text = e.ErrorException != null ? e.ErrorException.Message : "Μη υποστηριζόμενος codec.";
                 _audioOverlay.Visibility = Visibility.Visible;
@@ -459,7 +473,7 @@ namespace NillyMediaLite
 
             // Minimal Audio/Empty Overlay
             _audioOverlay = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24) };
-            Button heroBadge = new Button
+            Button heroBadge = _hero = new Button
             {
                 Width = 64, Height = 64, Background = BgBar, BorderBrush = BorderSub,
                 HorizontalAlignment = HorizontalAlignment.Center, Cursor = Cursors.Hand,
@@ -469,11 +483,15 @@ namespace NillyMediaLite
             heroBadge.Content = bigIcon;
             SetHint(heroBadge, "Αναπαραγωγή ή άνοιγμα αρχείου", "Άνοιγμα αρχείου ή αναπαραγωγή / παύση");
             heroBadge.Click += delegate { if (_playlist.Count > 0) TogglePlayPause(); else PromptOpenFiles(); };
-            _lblAudioTitle = new TextBlock { Text = "NillyMedia Lite", FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = FgText, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 4), TextAlignment = TextAlignment.Center };
-            _lblAudioMeta = new TextBlock { Text = "Ρίξε βίντεο ή ήχο εδώ (MP4 · MOV · MKV · MP3 · WAV · FLAC) · 0 MB background RAM", FontSize = 12, Foreground = FgMuted, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
-            _audioOverlay.Children.Add(heroBadge);
+            _lblAudioTitle = new TextBlock { Text = "Σύρε βίντεο ή ήχο εδώ", TextTrimming=TextTrimming.CharacterEllipsis, FontSize = 24, FontWeight = FontWeights.SemiBold, Foreground = FgText, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 4), TextAlignment = TextAlignment.Center };
+            _lblAudioMeta = new TextBlock { Text = "MP4   ·   MOV   ·   MKV   ·   MP3   ·   WAV   ·   FLAC", FontSize = 13, Foreground = FgMuted, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
+            _audioOverlay.Children.Add(Waveform(heroBadge));
             _audioOverlay.Children.Add(_lblAudioTitle);
             _audioOverlay.Children.Add(_lblAudioMeta);
+            _openHero=MakePillBtn(MakeIconLabel(ICO_FOLDER,"Επιλογή αρχείων",BgDarkInk,false),180,true);
+            _openHero.Height=43;_openHero.FontSize=13;_openHero.Margin=new Thickness(0,26,0,0);
+            _openHero.Click+=delegate{PromptOpenFiles();};
+            _audioOverlay.Children.Add(_openHero);
             videoGrid.Children.Add(_audioOverlay);
 
             videoHost.Child = videoGrid;
@@ -487,9 +505,9 @@ namespace NillyMediaLite
             stage.Children.Add(videoHost);
 
             // Collapsible Playlist Pane
-            _playlistPane = new Border { Width = 240, Background = BgBar, BorderBrush = BorderSub, BorderThickness = new Thickness(1, 0, 0, 0), Visibility = Visibility.Collapsed };
+            _playlistPane = new Border { Width = 265, Background = BgBar, BorderBrush = BorderSub, BorderThickness = new Thickness(1, 0, 0, 0), Visibility = Visibility.Collapsed };
             DockPanel plDock = new DockPanel();
-            TextBlock plHdr = new TextBlock { Text = "PLAYLIST", Foreground = AccentAmber, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(10, 8, 10, 6) };
+            TextBlock plHdr = new TextBlock { Text = "ΛΙΣΤΑ ΑΝΑΠΑΡΑΓΩΓΗΣ", Foreground = AccentAmber, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(18, 19, 10, 14) };
             DockPanel.SetDock(plHdr, Dock.Top);
             plDock.Children.Add(plHdr);
 
@@ -498,7 +516,7 @@ namespace NillyMediaLite
             {
                 if (_lstPlaylist.SelectedIndex >= 0) PlayIndex(_lstPlaylist.SelectedIndex);
             };
-            plDock.Children.Add(_lstPlaylist);
+            plDock.Children.Add(ListSurface(_lstPlaylist,"Η λίστα είναι κενή","Άνοιξε αρχεία ή σύρε έναν φάκελο εδώ."));
             _playlistPane.Child = plDock;
             Grid.SetColumn(_playlistPane, 1);
             stage.Children.Add(_playlistPane);
@@ -507,7 +525,7 @@ namespace NillyMediaLite
             root.Children.Add(stage);
 
             // Bottom Sleek Transport Controls Bar
-            _controlsBar = new Border { Background = BgBar, BorderBrush = BorderSub, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(12, 6, 12, 8) };
+            _controlsBar = new Border { Background = BgBar, BorderBrush = BorderSub, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(20, 12, 20, 17) };
             StackPanel ctrlStack = new StackPanel();
 
             // Seek bar row
@@ -519,6 +537,9 @@ namespace NillyMediaLite
             _lblTimeCur = new TextBlock { Text = "00:00", Foreground = FgMuted, FontFamily = new FontFamily("Consolas"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             _seekSlider = new Slider { Minimum = 0, Maximum = 100, Value = 0, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true };
             AutomationProperties.SetName(_seekSlider, "Θέση αναπαραγωγής");
+            _seekSlider.PreviewKeyUp+=delegate{
+                if (_media.NaturalDuration.HasTimeSpan)_media.Position=TimeSpan.FromSeconds(_seekSlider.Value);
+            };
             _seekSlider.PreviewMouseDown += delegate { _isSeeking = true; };
             _seekSlider.PreviewMouseUp += delegate
             {
@@ -556,7 +577,7 @@ namespace NillyMediaLite
             _btnSpeed = MakePillBtn("1.0×", 46, false);
             SetHint(_btnSpeed, "Ταχύτητα αναπαραγωγής", null);
             _btnSpeed.Click += delegate { CycleSpeed(); };
-            _btnLoop = MakePillBtn(MakeIconLabel(ICO_LOOP, "Loop", FgText, false), 62, false);
+            _btnLoop = MakePillBtn(MakeIconLabel(ICO_LOOP, "Επανάληψη", FgText, false), 110, false);
             SetHint(_btnLoop, "Επανάληψη", "Ενεργοποίηση / απενεργοποίηση επανάληψης");
             _btnLoop.Click += delegate { ToggleLoop(); };
             _btnMute = MakePillBtn(MakeIcon(ICO_VOL, FgText, false), 34, false);
@@ -574,6 +595,7 @@ namespace NillyMediaLite
             btnRow.Children.Add(rightCtrl);
 
             ctrlStack.Children.Add(btnRow);
+            StyleSlider(_seekSlider);StyleSlider(_volSlider);
             _controlsBar.Child = ctrlStack;
             Grid.SetRow(_controlsBar, 1);
             root.Children.Add(_controlsBar);
@@ -593,7 +615,7 @@ namespace NillyMediaLite
             StackPanel st = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
 
             _lblRecTimer = new TextBlock { Text = "00:00.0", FontFamily = new FontFamily("Consolas"), FontSize = 44, FontWeight = FontWeights.Bold, Foreground = FgText, HorizontalAlignment = HorizontalAlignment.Center };
-            _lblRecStatus = new TextBlock { Text = "Έτοιμο για ηχογράφηση (44.1 kHz WAV → Documents\\Sound Recordings)", FontSize = 12, Foreground = FgMuted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 14) };
+            _lblRecStatus = new TextBlock { Text = "Έτοιμο για ηχογράφηση   ·   WAV   /   44,1 kHz", FontSize = 12, Foreground = FgMuted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 14) };
 
             // Live VU Level Meter Bar
             Border vuTrack = new Border { Width = 360, Height = 10, Background = BgWindow, CornerRadius = new CornerRadius(5), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 16) };
@@ -601,24 +623,25 @@ namespace NillyMediaLite
             vuTrack.Child = _vuFill;
 
             StackPanel recBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            _btnRecStartStop = MakePillBtn(MakeIconLabel(ICO_MIC, "Record", AccentDanger, false), 140, false);
+            _btnRecStartStop = MakePillBtn(MakeIconLabel(ICO_MIC, "Ηχογράφηση", AccentDanger, false), 140, false);
             _btnRecStartStop.Height = 36; _btnRecStartStop.Background = AccentDangerBg; _btnRecStartStop.BorderBrush = AccentDangerBd; _btnRecStartStop.Margin = new Thickness(4);
             _btnRecStartStop.Click += delegate { ToggleRecord(); };
 
-            _btnRecPause = MakePillBtn(MakeIconLabel(ICO_PAUSE, "Pause", FgText, false), 110, false);
+            _btnRecPause = MakePillBtn(MakeIconLabel(ICO_PAUSE, "Παύση", FgText, false), 110, false);
             _btnRecPause.Height = 36; _btnRecPause.Margin = new Thickness(4); _btnRecPause.IsEnabled = false;
             _btnRecPause.Click += delegate
             {
                 _rec.TogglePause();
-                _btnRecPause.Content = _rec.IsPaused ? MakeIconLabel(ICO_PLAY, "Resume", FgText, true) : MakeIconLabel(ICO_PAUSE, "Pause", FgText, false);
+                _btnRecPause.Content = _rec.IsPaused ? MakeIconLabel(ICO_PLAY, "Συνέχεια", FgText, true) : MakeIconLabel(ICO_PAUSE, "Παύση", FgText, false);
                 _lblRecStatus.Text = _rec.IsPaused ? "Σε παύση..." : "Ηχογράφηση σε εξέλιξη...";
             };
 
-            Button btnOpenRecDir = MakePillBtn(MakeIconLabel(ICO_FOLDER, "Open Folder", FgText, false), 124, false);
+            Button btnOpenRecDir = MakePillBtn(MakeIconLabel(ICO_FOLDER, "Φάκελος", FgText, false), 124, false);
             btnOpenRecDir.Height = 36; btnOpenRecDir.Margin = new Thickness(4);
             btnOpenRecDir.Click += delegate
             {
-                Directory.CreateDirectory(RecordingsDir);
+                if(!CanRecord)return;
+                try {Directory.CreateDirectory(RecordingsDir);}catch(IOException){return;}catch(UnauthorizedAccessException){return;}
                 try { Process.Start("explorer.exe", "\"" + RecordingsDir + "\""); } catch { }
             };
 
@@ -626,6 +649,7 @@ namespace NillyMediaLite
             recBtns.Children.Add(_btnRecPause);
             recBtns.Children.Add(btnOpenRecDir);
 
+            var mic=MakeIcon(ICO_MIC,AccentAmber,false) as FrameworkElement;mic.Width=mic.Height=30;mic.Margin=new Thickness(0,0,0,10);st.Children.Add(mic);
             st.Children.Add(_lblRecTimer);
             st.Children.Add(_lblRecStatus);
             st.Children.Add(vuTrack);
@@ -637,7 +661,7 @@ namespace NillyMediaLite
             // Saved Recordings List
             Border listCard = new Border { Background = BgCard, BorderBrush = BorderSub, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(12) };
             DockPanel ld = new DockPanel();
-            TextBlock lh = new TextBlock { Text = "ΑΠΟΘΗΚΕΥΜΕΝΕΣ ΗΧΟΓΡΑΦΗΣΕΙΣ (διπλό κλικ για αναπαραγωγή)", Foreground = AccentAmber, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(2, 0, 0, 8) };
+            TextBlock lh = new TextBlock { Text = "ΗΧΟΓΡΑΦΗΣΕΙΣ", Foreground = AccentAmber, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(2, 0, 0, 8) };
             DockPanel.SetDock(lh, Dock.Top);
             ld.Children.Add(lh);
 
@@ -651,7 +675,7 @@ namespace NillyMediaLite
                     LoadPaths(new string[] { path }, true);
                 }
             };
-            ld.Children.Add(_lstRecordings);
+            ld.Children.Add(ListSurface(_lstRecordings,"Δεν υπάρχουν ηχογραφήσεις",_owner==""?"Εδώ εμφανίζονται οι ηχογραφήσεις αυτής της συνεδρίας.":"Οι νέες ηχογραφήσεις σου θα εμφανιστούν εδώ."));
             listCard.Child = ld;
             Grid.SetRow(listCard, 1);
             root.Children.Add(listCard);
@@ -665,17 +689,19 @@ namespace NillyMediaLite
         // ====================================================================
         public void SwitchMode(int mode)
         {
+            if(mode==0 && _rec.IsRecording)return;
             bool isRec = (mode == 1);
             _playerRoot.Visibility = isRec ? Visibility.Collapsed : Visibility.Visible;
             _recorderRoot.Visibility = isRec ? Visibility.Visible : Visibility.Collapsed;
             _btnModePlayer.BorderBrush = isRec ? Brushes.Transparent : AccentAmber;
             _btnModePlayer.Foreground = isRec ? FgMuted : FgText;
-            _btnModePlayer.Content = MakeIconLabel(ICO_PLAY, "Player", _btnModePlayer.Foreground, true);
+            _btnModePlayer.Content = MakeIconLabel(ICO_PLAY, "Αναπαραγωγή", _btnModePlayer.Foreground, true);
             _btnModeRec.BorderBrush = isRec ? AccentAmber : Brushes.Transparent;
             _btnModeRec.Foreground = isRec ? FgText : FgMuted;
-            _btnModeRec.Content = MakeIconLabel(ICO_MIC, "Recorder", _btnModeRec.Foreground, false);
+            _btnModeRec.Content = MakeIconLabel(ICO_MIC, "Ηχογράφηση", _btnModeRec.Foreground, false);
             _btnModePlayer.IsTabStop = !isRec;
             _btnModeRec.IsTabStop = isRec;
+            _btnPlaylistToggle.Visibility=isRec?Visibility.Collapsed:Visibility.Visible;
             if (isRec) RefreshRecordingsList();
         }
 
@@ -693,13 +719,14 @@ namespace NillyMediaLite
         {
             if (!_rec.IsRecording)
             {
+                if(!CanRecord){_lblRecStatus.Text="Συνδέσου ξανά ή άνοιξε την εφαρμογή ως επισκέπτης.";return;}
                 StopPlayback();
                 string err;
                 if (_rec.Start(out err))
                 {
-                    _btnRecStartStop.Content = MakeIconLabel(ICO_STOP, "Stop & Save", AccentDanger, true);
+                    _btnRecStartStop.Content = MakeIconLabel(ICO_STOP, "Αποθήκευση", AccentDanger, true);
                     _btnRecPause.IsEnabled = true;
-                    _btnRecPause.Content = MakeIconLabel(ICO_PAUSE, "Pause", FgText, false);
+                    _btnRecPause.Content = MakeIconLabel(ICO_PAUSE, "Παύση", FgText, false);
                     _lblRecStatus.Text = "Ηχογράφηση σε εξέλιξη...";
                     _lblRecStatus.Foreground = AccentDanger;
                     SyncTimerState();
@@ -712,11 +739,11 @@ namespace NillyMediaLite
             }
             else
             {
-                string file = System.IO.Path.Combine(RecordingsDir, "Recording_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".wav");
+                string file = System.IO.Path.Combine(RecordingsDir, "Recording_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff") + ".wav");
                 string err;
                 bool ok = _rec.StopAndSave(file, out err);
                 SyncTimerState();
-                _btnRecStartStop.Content = MakeIconLabel(ICO_MIC, "Record", AccentDanger, false);
+                _btnRecStartStop.Content = MakeIconLabel(ICO_MIC, "Ηχογράφηση", AccentDanger, false);
                 _btnRecPause.IsEnabled = false;
                 _vuFill.Width = 0;
                 if (ok)
@@ -736,7 +763,7 @@ namespace NillyMediaLite
         private void RefreshRecordingsList()
         {
             _lstRecordings.Items.Clear();
-            if (!Directory.Exists(RecordingsDir)) return;
+            if (!CanRecord || !Directory.Exists(RecordingsDir)) return;
             try
             {
                 FileInfo[] files = new DirectoryInfo(RecordingsDir).GetFiles("*.wav");
@@ -755,6 +782,7 @@ namespace NillyMediaLite
 
         private void OnFilesDropped(object sender, DragEventArgs e)
         {
+            if(_rec.IsRecording)return;
             string[] items = e.Data.GetData(DataFormats.FileDrop) as string[];
             if (items != null && items.Length > 0)
             {
@@ -765,6 +793,7 @@ namespace NillyMediaLite
 
         private void PromptOpenFiles()
         {
+            if(_rec.IsRecording)return;
             OpenFileDialog dlg = new OpenFileDialog();
             dlg.Multiselect = true;
             dlg.Filter = "Media Files|*.mp4;*.m4v;*.mov;*.wmv;*.avi;*.mkv;*.webm;*.mp3;*.wav;*.m4a;*.aac;*.wma;*.flac;*.ogg|All Files|*.*";
@@ -777,6 +806,8 @@ namespace NillyMediaLite
 
         public void LoadPaths(string[] paths, bool autoPlay)
         {
+            if(_rec.IsRecording)return;
+            StopPlayback(); _media.Close();_playIdx=-1;
             _playlist.Clear();
             int startIdx = 0;
 
@@ -818,21 +849,36 @@ namespace NillyMediaLite
 
             _lstPlaylist.Items.Clear();
             for (int i = 0; i < _playlist.Count; i++)
-                _lstPlaylist.Items.Add(System.IO.Path.GetFileName(_playlist[i]));
+                _lstPlaylist.Items.Add(new TextBlock{Text=(i+1).ToString("00")+"    "+System.IO.Path.GetFileName(_playlist[i]),TextTrimming=TextTrimming.CharacterEllipsis,FontSize=13,Margin=new Thickness(8,10,6,10)});
 
             if (_playlist.Count > 0 && autoPlay) PlayIndex(startIdx);
+            else {
+                Title="NillyMedia Lite";_audioOverlay.Visibility=_openHero.Visibility=Visibility.Visible;
+                _lblAudioTitle.Text="Σύρε βίντεο ή ήχο εδώ";
+                _lblAudioMeta.Text=_playlist.Count==0?"Δεν βρέθηκαν αρχεία πολυμέσων.":"Πάτησε αναπαραγωγή για έναρξη.";
+                _lblTimeTot.Text="00:00";_videoHost.Background=BgWindow;
+            }
         }
 
+        internal void SmokeLoad(string path){_media.IsMuted=true;LoadPaths(new[]{path,path},true);}
         private void PlayIndex(int idx)
         {
             if (idx < 0 || idx >= _playlist.Count) return;
-            _playIdx = idx;
             string file = _playlist[idx];
+            if(!File.Exists(file)){
+                StopPlayback();_audioOverlay.Visibility=_openHero.Visibility=Visibility.Visible;
+                _videoHost.Background=BgWindow;
+                _lblAudioTitle.Text="Το αρχείο δεν βρέθηκε";_lblAudioMeta.Text="Επίλεξε άλλο αρχείο από τη λίστα.";return;
+            }
+            _playIdx = idx;
             string name = System.IO.Path.GetFileName(file);
             bool audioOnly = AudioOnlyExts.Contains(System.IO.Path.GetExtension(file));
 
             _lstPlaylist.SelectedIndex = idx;
-            _lblNowPlaying.Text = name;
+            _lstPlaylist.ScrollIntoView(_lstPlaylist.Items[idx]);
+            _lblNowPlaying.Text = "";
+            _openHero.Visibility=Visibility.Collapsed;
+            _videoHost.Background=audioOnly?BgWindow:Brushes.Black;
             this.Title = name + " — NillyMedia Lite";
 
             _audioOverlay.Visibility = audioOnly ? Visibility.Visible : Visibility.Collapsed;
@@ -851,6 +897,12 @@ namespace NillyMediaLite
         private void SyncTimerState()
         {
             if (_timer == null) return;
+            if(_hero!=null){
+                var symbol=(FrameworkElement)MakeIcon(_isPlaying?ICO_PAUSE:ICO_PLAY,AccentAmber,!_isPlaying);
+                symbol.Width=symbol.Height=24;
+                symbol.Margin=new Thickness(_isPlaying?0:4,0,0,0);
+                _hero.Content=symbol;
+            }
             bool need = _rec.IsRecording || (_isPlaying && this.WindowState != WindowState.Minimized);
             if (need && !_timer.IsEnabled) _timer.Start();
             else if (!need && _timer.IsEnabled) _timer.Stop();
@@ -890,6 +942,7 @@ namespace NillyMediaLite
         private void TogglePlayPause()
         {
             if (_playlist.Count == 0) { PromptOpenFiles(); return; }
+            if(_playIdx<0){PlayIndex(0);return;}
             if (_isPlaying) { _media.Pause(); _isPlaying = false; _btnPlay.Content = MakeIcon(ICO_PLAY, BgDarkInk, true); }
             else { _media.Play(); _isPlaying = true; _btnPlay.Content = MakeIcon(ICO_PAUSE, BgDarkInk, false); }
             SyncTimerState();
@@ -913,6 +966,7 @@ namespace NillyMediaLite
             if (!_media.NaturalDuration.HasTimeSpan) return;
             double next = Math.Max(0, Math.Min(_media.NaturalDuration.TimeSpan.TotalSeconds, _media.Position.TotalSeconds + sec));
             _media.Position = TimeSpan.FromSeconds(next);
+            _seekSlider.Value=next;_lblTimeCur.Text=FormatTime(TimeSpan.FromSeconds(next));
         }
 
         private void CycleSpeed()
@@ -925,7 +979,7 @@ namespace NillyMediaLite
         private void ToggleLoop()
         {
             _isLoop = !_isLoop;
-            _btnLoop.Content = MakeIconLabel(ICO_LOOP, "Loop", _isLoop ? AccentAmber : FgText, false);
+            _btnLoop.Content = MakeIconLabel(ICO_LOOP, "Επανάληψη", _isLoop ? AccentAmber : FgText, false);
             _btnLoop.BorderBrush = _isLoop ? AccentAmber : BorderSub;
         }
 
@@ -938,6 +992,7 @@ namespace NillyMediaLite
         private void TogglePlaylist()
         {
             _playlistPane.Visibility = (_playlistPane.Visibility == Visibility.Visible) ? Visibility.Collapsed : Visibility.Visible;
+            _btnPlaylistToggle.BorderBrush=_playlistPane.Visibility==Visibility.Visible?AccentAmber:BorderSub;
         }
 
         private void TogglePin()
@@ -1040,7 +1095,7 @@ namespace NillyMediaLite
             return sp;
         }
 
-        private static ControlTemplate MakeRoundedTemplate(bool primary, bool tab, double radius = 6)
+        private static ControlTemplate MakeRoundedTemplate(bool primary, bool tab, double radius = 9)
         {
             ControlTemplate ct = new ControlTemplate(typeof(Button));
             FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
@@ -1089,7 +1144,7 @@ namespace NillyMediaLite
             return style;
         }
 
-        private static void SetHint(FrameworkElement control, string name, string detail)
+        private void SetHint(FrameworkElement control, string name, string detail)
         {
             AutomationProperties.SetName(control, name);
             control.ToolTip = new ToolTip
@@ -1104,7 +1159,7 @@ namespace NillyMediaLite
             ToolTipService.SetVerticalOffset(control, 4);
         }
 
-        private static Button MakeTabBtn(string iconData, string label, bool active, bool filled)
+        private Button MakeTabBtn(string iconData, string label, bool active, bool filled)
         {
             return new Button
             {
@@ -1113,20 +1168,20 @@ namespace NillyMediaLite
                 Background = Brushes.Transparent,
                 BorderBrush = active ? AccentAmber : Brushes.Transparent,
                 Template = TabTemplate, FocusVisualStyle = ButtonFocus, IsTabStop = active,
-                Padding = new Thickness(12, 8, 12, 8),
+                Padding = new Thickness(12, 12, 12, 12),
                 Margin = new Thickness(2, 0, 2, 0),
-                FontSize = 12,
+                FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 Cursor = Cursors.Hand
             };
         }
 
-        private static Button MakePillBtn(object content, double width, bool primary)
+        private Button MakePillBtn(object content, double width, bool primary)
         {
             Button b = new Button
             {
                 Content = content,
-                Height = 30,
+                Height = 35,
                 Background = primary ? AccentAmber : BgBtn,
                 Foreground = primary ? BgDarkInk : FgText,
                 BorderBrush = primary ? AccentAmber : BorderSub,
@@ -1158,16 +1213,34 @@ namespace NillyMediaLite
             if (args != null && args.Length > 0 && args[0] == "--test-smoke")
                 return RunSmokeTest(app, args.Length > 1 ? args[1] : null);
 
-            MainWindow win = new MainWindow(args);
-            win.Loaded += delegate { Native.TrimMemory(); SuiteUpdater.AttachWpf(win, "nillymedia-lite", "NillyMedia-Lite", "Install_NillyMediaLite.ps1"); };
-            app.Run(win);
+            System.Windows.Forms.Application.EnableVisualStyles();
+            app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            OpenWorkspace(app,args);
+            app.Run();
             return 0;
+        }
+
+        internal static void OpenWorkspace(Application app,string[] args){
+            FileStream lease=null;
+            try {lease=NillyShellAI.AccountScope.Open(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),true);}
+            catch(IOException){}catch(UnauthorizedAccessException){}
+            try{
+                MainWindow win=new MainWindow(args,lease);
+                app.MainWindow=win;
+                win.Loaded+=delegate {Native.TrimMemory();SuiteUpdater.AttachWpf(win,"nillymedia-lite","NillyMedia-Lite","Install_NillyMediaLite.ps1");};
+                win.Closed+=delegate {
+                    if(lease!=null)lease.Dispose();
+                    if(win.ReloadProfile)app.Dispatcher.BeginInvoke(new Action(delegate{OpenWorkspace(app,null);}));
+                    else app.Shutdown();
+                };
+                win.Show();
+            }catch{if(lease!=null)lease.Dispose();throw;}
         }
 
         private static int RunSmokeTest(Application app, string logPath)
         {
             StringBuilder sb = new StringBuilder();
-            string tmpWav = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nillymedia_qa.wav");
+            string tmpWav = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nillymedia_"+Guid.NewGuid().ToString("N")+".wav");
             try
             {
                 // Generate tiny valid 0.3s 440Hz PCM WAV
@@ -1175,7 +1248,9 @@ namespace NillyMediaLite
                 sb.AppendLine("TEST_WAV_CREATED=" + File.Exists(tmpWav));
                 sb.AppendLine("MIC_DEVICES=" + Native.waveInGetNumDevs());
 
-                MainWindow win = new MainWindow(new string[] { tmpWav });
+                MainWindow win = new MainWindow(null);
+                win.ShowInTaskbar=false;win.WindowStartupLocation=WindowStartupLocation.Manual;win.Left=-5000;
+                win.SmokeLoad(tmpWav);
                 win.Show();
                 win.SwitchMode(1);
                 win.SwitchMode(0);
