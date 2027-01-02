@@ -17,6 +17,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using OpenFileDialog = System.Windows.Forms.OpenFileDialog;
 
 namespace NillyHub
 {
@@ -609,6 +610,10 @@ namespace NillyHub
     // Shared account sheet. Only the selected action is passed to the account dialog.
     public sealed class SuiteMenu : Form
     {
+        protected override CreateParams CreateParams
+        {
+            get { var cp=base.CreateParams; cp.ClassStyle|=0x20000; return cp; } // CS_DROPSHADOW
+        }
         [ThreadStatic] internal static string Intent;
         readonly bool dark;
         string choice;
@@ -719,7 +724,7 @@ namespace NillyHub
             }catch(IOException){}catch(CryptographicException){}catch(UnauthorizedAccessException){}
             return "Nilly Graphics";
         }
-        static string AliasPath(string key) {
+        internal static string AliasPath(string key) {
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NillyHub","profiles",key,"display-name.bin");
         }
         internal static void SaveName(string key,string name) {
@@ -776,6 +781,37 @@ namespace NillyHub
             Intent=id;
             try {manage();} finally {Intent=null;}
         }
+        // Child menus do not receive the system shadow. Paint just the narrow rim.
+        private sealed class MenuShadow : Control
+        {
+            internal MenuShadow(Rectangle sheet)
+            {
+                Enabled=false;
+                TabStop=false;
+                SetStyle(ControlStyles.Opaque|ControlStyles.UserPaint,true);
+                Bounds=Rectangle.Inflate(sheet,8,8);
+                using(var outer=IconLoader.RoundRectF(2,4,Width-4,Height-4,24))
+                using(var inner=IconLoader.RoundRectF(8,8,sheet.Width,sheet.Height,18)){
+                    var region=new Region(outer);
+                    region.Exclude(inner);
+                    Region=region;
+                }
+            }
+            protected override CreateParams CreateParams {
+                get {var cp=base.CreateParams;cp.ExStyle|=0x20;return cp;} // WS_EX_TRANSPARENT
+            }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+                using(var shade=new SolidBrush(Color.FromArgb(6,0,0,0))){
+                    for(int i=2;i<=8;i++)
+                        using(var path=IconLoader.RoundRectF(i,i+2,Width-2*i,Height-2*i,26-i))
+                            e.Graphics.FillPath(shade,path);
+                }
+            }
+        }
+
+
         sealed class OutsideClick : IMessageFilter {
             internal SuiteMenu menu;
             internal Control button;
@@ -798,9 +834,11 @@ namespace NillyHub
             sheet.TopLevel=false;
             active=sheet;
             sheet.Location=new Point(Math.Max(0,Math.Min(owner.ClientSize.Width,p.X)-sheet.Width),Math.Max(0,Math.Min(p.Y,owner.ClientSize.Height-sheet.Height)));
+            var rim=new MenuShadow(sheet.Bounds);
             var filter=new OutsideClick{menu=sheet,button=anchor};
             EventHandler dismiss=delegate {if(!sheet.IsDisposed)sheet.Close();};
             EventHandler detach=delegate {
+                if(!rim.IsDisposed)rim.Dispose();
                 Application.RemoveMessageFilter(filter);
                 owner.Deactivate-=dismiss;
                 owner.Resize-=dismiss;
@@ -818,6 +856,8 @@ namespace NillyHub
                     Dispatch(id,manage,theme);
                 });
             };
+            owner.Controls.Add(rim);
+            rim.BringToFront();
             owner.Controls.Add(sheet);
             sheet.BringToFront();
             sheet.Show();
@@ -959,6 +999,10 @@ namespace NillyHub
 
     internal sealed class AccountDialog : Form
     {
+        protected override CreateParams CreateParams
+        {
+            get { var cp=base.CreateParams; cp.ClassStyle|=0x20000; return cp; } // CS_DROPSHADOW
+        }
         private readonly TextBox input;
         private readonly Label heading,notice,status,caption;
         private readonly AkButton submit,change,loginTab,signupTab,close,google;
@@ -976,7 +1020,57 @@ namespace NillyHub
         private bool dark;
         private Color ink,muted,edge,well,accent;
         private readonly Font strong,regular,large,small,badgeFont;
-        private readonly Bitmap logo;
+        // Generated from nillyhub/design/brand/nilly-icon-black.svg by compile-logo.cjs.
+        private GraphicsPath BrandMark()
+        {
+            byte[] data=Convert.FromBase64String(
+                "AHBGhhMB8UX4EwPDPmYaA+U8EhwD3Dl/JwNMOGItA583YDIDiDe6NgNwNxI7A+43yD4DtDgdQgPfOnlLA1BAlVED1UbkWAM2SY9bA7tLY14D"+
+                "S06YYQFSVNZnAWJU72cDuFS4aAMIVeRoAxlV7mgBGlXuaANLVQppA2VVEWkDP1VdaQMpVYlpAxNVjWkD61SKaQPRVIhpA2JUgmkDTFPnaQEL"+
+                "U/5pAelSw2kDxlKHaQPTS3VjAzRFfV8D8kIiXgO7QAhdA9s+gVwDED0BXAOYOwdcA7864lwDZDo9XQMiOsBdA/45bl4D0zk/XwOxORNgA5c5"+
+                "6GADrjhraAOWOvtvA5w+D3YDokIifAPFSLmAA1NQR4IDD1FtggPQUY2CA5VSpYIBoFKnggPaUraCAxVTwYIDUlPIggOPU8+CA8xT0oIDCVTP"+
+                "ggFTVM2CAV1UFoMDj1RphAOvVT+GA+VWOYgDgFjYigNBWraNA05aKpADVVqNkQM2WFWXA79WV5sDPla3nAPQVeKdA5ZVkJ4DUlE9qwMITiG4"+
+                "A7lLNMUDcEki0gMbSDzfA7lHeOwDkExJ6QMvUKXmAzdTbuQDkGCw2gOcYjHZAzGNRdcDF42F1gP6jLDVA9uM0dQDhos7ywOViUO9AxmMO7UB"+
+                "J4wMtQFYjAO1Ac6epLED95/5sANFoJuwA52gMrAD56DYrwM4oXavA/+h464DA6MirgP+o7atA+OkU60DBKdorAOpqLKrA/moyKYDcqlJnwNS"+
+                "p0ieA6qjjpwDkqIKnANYoXabAwSgpZoDnpyOmAPPmv+VA02Z25MDRJhjkgNglx+RAzeWY5ABJpZUkAMKlRGPA0CUHI0D+JMtiwPKk+2JA9KT"+
+                "rogDHpShhwNslImGAwKVpoUD7pUqhQN/lt2EAzCXuYQDApjKhAEsmNqEAymZlYUD5JkNhQPBmuCDAxiba4MDdJvdggPam0CCAzaenX4D5qHv"+
+                "eAMrq2d3A+erfnYDpaz8dAMgrVhzA4et+HEDva2AcAOZrTpvAx+s9m4DXae/bwMootZwA3macXID4JGxdANWkTd1ASyRTXUBLI0KdgG5jB92"+
+                "Ac2Mq3UD+IyvdAMXjaJzAzaNjHIDoo3KbgMajppqA+KQCGcDfJhAXQNVpVxYA8uw/1MDeb0sTwNxyP9KA3rInUEDfsh2PQPnx8E8A33HizwD"+
+                "GMdBQANUxFxFA1LEYEUBQ8R0RQNIwGJJA1y+GUsD5LycSQOxu2VIAwW710QDyrlMPgMtuQs7A2y4CzcDZbc4MgELretHAXCs0UcDR6x0RgMb"+
+                "rK5EA+mrrEID7qqlOANfqakoA0ul1yID3aXJKwPdpfQ8A9yjxUYDPKPTSQNoojBMA1ahZk0DKaC7TgO+nsdOAwqdCk0Dxpq6SgPwlwhFA2mU"+
+                "kToBmYogJQOpi1UsA8GR/EMDvpSZTwN/lYJSAw2WrFQDR5aZVQFRlsBVATiW31UDHpVCVwOLlLpXA8yTVVgDhZJfWQO5kNZaA42KimIB/IlT"+
+                "YgHwinFMAwCKbE0D4ogbTwO3h91QA5WGklIDaIVYVANGhKZVARaE3lUB2oO0VQNjgfxTA6F8o0sDink4RgMCeUhFA4d4b0QDHni6QwP0d4FJ"+
+                "A0F5bEwDAHtXUANKfXdVA1SAR1wD5IE0bQM/ggZxA5eAjXMD2n3WdAPbej52A492IHYDNXKOdAPhbf1yA31p/G8DRmaZawOVYNZjA5RewVcD"+
+                "KWe+RwEbX7lNAZxeX00BZGJxQQNBYXFCA99fIkQDmV7zRQPeXGpIA1pbGEsD7lqWTAHLWE5eAb1YwF4BVViOXgNCUxBcA8NNSFUD/kmgUAGy"+
+                "SUJQA1tJ108DBUlwTwOtSAZPA4hHpE0DREYeTAM1RYRKA2ZCQEYDFEF5QQM+R2o9AxVJMzwDAkuWOwN3Tc06A8hQvzkDFVVgOANyW8g0AWls"+
+                "GyoBBGpLKgMKaUMrA7pjhCwD9F9oLQNNXswtA/NcHS4DcFxKLgO8WuAuA2VZYS8DQVjOLwONVDIxA99S0zEDcE9kMQFHT18xATJPOzEDzE22"+
+                "LgPjTYMrA6NOXygD4E82IwPsUjEeAwRUwhwBDFVmFQMFUwkXA6dSlhcDLFHMGQPYUEkaA3dQ2hoDBlB/GwMeTkkeA/VMpyADL0wrIwNpS7Il"+
+                "AwNLYygDoErTKwMLSgUxA/5HkjQD2kWoNgPgRJs3A+FDQjgD/EKfOAH8Qp84Aw1CATkDOEEUOQOgQN44Az9AvTgD9j9/OAPMPyc4A8s6zS0D"+
+                "Qj3mKAPRQNEhA7VCEB4D6ESwGYNwRoYTANy1iD4BA7brPgMztmM/A1O2WkADfLaSQQOntt1CA9y2dEQDN7cBRgP/t3JJA4O5t0wD+bztSwEm"+
+                "vYpMA5O7FU0Dz7mtTQMIuEZOAzGjRlUD1YzJXAN/if11AXWJQXYBMYlEdgErg4R2AfmCdnYDboIUdgMQgtl1A86BsHUBzoGwdQNVgWR1AyaB"+
+                "RnUDJ4H+dAEngf50AyiBz3QDP4G1dANlgYp0A/SB6XMDv4PkcQMrgyJnA/qCjGMDgYGBXgM6gCRaA41/01cD7X6zVQOUfhJUASt/2lMBUoRB"+
+                "XQFzh2tWAQ+IjVYBDIiGZgNNirNkA7+MMGIDN4+mXwPGk/RaA2+YKlYDVZxMVQNRpUxTA8WmoUwDiKclSQPPp95HAwGo+0YDgqi+RgHKqJxG"+
+                "Ae2o40YBXKzDTQPIrBRNA3+twksDW64uSgOjsPxFA+iz+T8Dh7XHPoHctYg+ABhBhGMDpUPqYwMpRgdlA2pIWGYDp0qnZwOkTCtpAyZOZGoD"+
+                "u0+rawNTUaltA59SCnADz1M3cgO/VLh0AzRVUHcBQlWhdwHwVK93AT1T+HcBHVP3dwHnTzl3AdBPL3cDikw8dQMCTA5zA2VLiXADkUojbQOV"+
+                "SRdpA+NAHGSBGEGEYwAmpCV0AUOkxHQB1KPrdAM4odl1AzmUenoDMJMVfQMNk219A0CTvn0D6ZMCfgHWk55+AzuR+34DTZAqfgMjkP58A/iP"+
+                "yHsDuJA5egMrkUl5A0GRHHkDVJH2eANjkdF4AXaRpHgBqJGgeAP6k214AzWWmXcDmJi1dgPom3p1A4WfIXSDJqQldAD8cpOFA6hzjYUDdnSW"+
+                "hQNXdbuFAwJ5VYYD8X3QiAN7f5CQAYp/35ABO3/vkANdfh6RA3h9J5EDknwOkQOhe/WQA656tpADwXlakAGieU6QAZR5L5ADlnjqjQNbd9+L"+
+                "A9p1MooDenSqiAPfcnGHAwJxoYYB2nCPhgHScGSGA8dwJYYD/XDthQNpccyFA8FxsYUDTnKahYP8cpOFANBd0ZMBbV79kwOQVGfCA2NVrswD"+
+                "xlsKzgO5XXTOAzlgD84DGWObzQNoaZ3MA31xWMsD73l40QHFeQzSA9F3MdIDB3ZR0gNhdG/SA6JhxdMDeGHI0wPTTmfeAWFOp94BWU4l3gOO"+
+                "TQPSA2dPIcUDdlJsuAOEVbqrA8dZN5+D0F3RkwCsm7WcAzicr5wDwZyznANInb2cA16f5ZwDS6F+nQMhoyeeARCjxp4DwqHungOeoAefA5yf"+
+                "Hp8DTZxnnwNumpGfA9mYYaEBvZiAoQGUmHyhAayTA6EBG5P1oAFyk4GgA6+TMKAD1ZP0nwPzk8OfA2CUE58Df5ThngNwlgCeA02YJ50DCZrH"+
+                "nIOsm7WcAItrSaYDCW2npwNJbtSoA2Rv4KkDenaQsAMZeBeyAzGGJrQBc4YwtAF2hnS0AZ6HQc4BA4dpzgGPhXzLAYuFc8sDo4TqyAO3g2TF"+
+                "A/OCz8EDLIIlvgOOgWy6A0yBpLcDBnxttgP6deyzA4ZxjbAD023ArQM2a1eqAwJriqaBi2tJpg==");
+            var types=new byte[data.Length/5];
+            var points=new PointF[types.Length];
+            float unit=Px(40)/65535f;
+            for(int i=0;i<types.Length;i++){
+                int n=i*5;
+                types[i]=data[n];
+                points[i]=new PointF(Px(24)+unit*BitConverter.ToUInt16(data,n+1),Px(16)+unit*BitConverter.ToUInt16(data,n+3));
+            }
+            return new GraphicsPath(points,types,FillMode.Winding);
+        }
+        private readonly GraphicsPath logo;
         private Rectangle field,rail;
         private int Px(int units){return (int)Math.Round(units*scale);}
         private Label LabelFor(Font font,Color color)
@@ -1020,7 +1114,7 @@ namespace NillyHub
             small=new Font("Segoe UI",Px(13),FontStyle.Regular,GraphicsUnit.Pixel);
             large=new Font("Segoe UI",Px(25),FontStyle.Bold,GraphicsUnit.Pixel);
             badgeFont=new Font("Segoe UI",Px(11),FontStyle.Bold,GraphicsUnit.Pixel);
-            logo=IconLoader.LoadEmbeddedResourceIcon(Assembly.GetExecutingAssembly().GetName().Name+".ico",Px(32));
+            logo=BrandMark();
             ClientSize=new Size(Px(458),Px(540));
             int x=Px(30),w=ClientSize.Width-2*x;
             close=ButtonFor("",AkKind.Ghost,AkIcon.Close);
@@ -1078,7 +1172,8 @@ namespace NillyHub
             AcceptButton=submit;
             var sessionPoll=new System.Windows.Forms.Timer {Interval=1500};
             sessionPoll.Tick+=delegate {
-                if(!pending && HubIdentity.Load()!=stored){sessionPoll.Stop();DialogResult=DialogResult.Cancel;Close();}
+                if(!pending && HubIdentity.Load()!=stored){sessionPoll.Stop();DialogResult=DialogResult.Cancel;Close();return;}
+                if(!pending)RefreshPhoto();
             };
             FormClosed+=delegate {sessionPoll.Dispose();};
             Shown+=delegate {sessionPoll.Start();};
@@ -1250,9 +1345,188 @@ namespace NillyHub
             Shown+=delegate{if(member){input.Focus();input.SelectionStart=input.TextLength;input.SelectionLength=0;}};
         }
 
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            // WM_NCHITTEST. Let Windows move the dialog, including across monitors.
+            if(m.Msg!=0x84 || m.Result!=(IntPtr)1 || close==null)return;
+            var pt=PointToClient(new Point(unchecked((int)m.LParam.ToInt64())));
+            if(pt.Y>=0 && pt.Y<Px(66) && !close.Bounds.Contains(pt))m.Result=(IntPtr)2;
+        }
+
+        private sealed class PhotoButton : Button
+        {
+            private Bitmap picture;
+            private bool hot;
+            internal bool HasPhoto {get{return picture!=null;}}
+            internal Color Well, Ring;
+            internal PhotoButton()
+            {
+                DoubleBuffered=true;
+                Cursor=Cursors.Hand;
+                AccessibleName="Αλλαγή φωτογραφίας προφίλ";
+                AccessibleDescription="Επίλεξε ή σύρε μια εικόνα. Πάτησε Delete για αφαίρεση.";
+            }
+            internal void ShowPhoto(Bitmap next)
+            {
+                if(picture!=null)picture.Dispose();
+                picture=next;
+                Invalidate();
+            }
+            protected override void Dispose(bool disposing)
+            {
+                if(disposing && picture!=null){picture.Dispose();picture=null;}
+                base.Dispose(disposing);
+            }
+            protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hot=true;Invalidate();}
+            protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hot=false;Invalidate();}
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g=e.Graphics;
+                g.Clear(BackColor);
+                g.SmoothingMode=SmoothingMode.AntiAlias;
+                float scale=Width/54f;
+                g.ScaleTransform(scale,scale);
+                if(picture!=null){
+                    using(var fill=new TextureBrush(picture,WrapMode.Clamp)){
+                        fill.TranslateTransform(2,2);
+                        fill.ScaleTransform(50f/picture.Width,50f/picture.Height);
+                        g.FillEllipse(fill,2,2,50,50);
+                    }
+                } else {
+                    using(var bg=new SolidBrush(Well))g.FillEllipse(bg,2,2,50,50);
+                    g.ResetTransform();
+                    TextRenderer.DrawText(g,Text,Font,ClientRectangle,ForeColor,TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter);
+                    g.ScaleTransform(scale,scale);
+                }
+                if(hot || Focused)using(var pen=new Pen(Ring,1.6f))g.DrawEllipse(pen,1,1,52,52);
+                using(var rim=new SolidBrush(BackColor))g.FillEllipse(rim,32,32,22,22);
+                using(var badge=new SolidBrush(Color.FromArgb(252,150,31)))g.FillEllipse(badge,34,34,18,18);
+                using(var line=new Pen(Color.FromArgb(31,32,39),1.25f)){
+                    g.DrawRectangle(line,38,40,10,7);
+                    g.DrawLine(line,41,38.5f,45,38.5f);
+                    g.DrawEllipse(line,41,41.5f,4,4);
+                }
+            }
+        }
+
+        private PhotoButton initials;
+        private string photoKey;
+        private DateTime photoStamp;
+        private static string PhotoFile(string key)
+        {
+            return Path.Combine(Path.GetDirectoryName(SuiteMenu.AliasPath(key)),"photo.bin");
+        }
+        private void RefreshPhoto()
+        {
+            if(initials==null || String.IsNullOrEmpty(photoKey))return;
+            try {
+                string path=PhotoFile(photoKey);
+                var info=new FileInfo(path);
+                if(!info.Exists){photoStamp=DateTime.MinValue;if(initials.HasPhoto)initials.ShowPhoto(null);return;}
+                if(info.LastWriteTimeUtc==photoStamp)return;
+                if(info.Length>262144)throw new InvalidDataException();
+                byte[] png=ProtectedData.Unprotect(File.ReadAllBytes(path),Encoding.UTF8.GetBytes("photo:"+photoKey),DataProtectionScope.CurrentUser);
+                using(var stream=new MemoryStream(png))
+                using(var image=new Bitmap(stream)){
+                    if(image.Width!=192 || image.Height!=192)throw new InvalidDataException();
+                    initials.ShowPhoto(new Bitmap(image));
+                }
+                photoStamp=info.LastWriteTimeUtc;
+            } catch(Exception){initials.ShowPhoto(null);photoStamp=DateTime.MinValue;}
+        }
+        private static byte[] Thumbnail(string file)
+        {
+            using(var src=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                if(src.Length==0 || src.Length>25*1024*1024)throw new InvalidDataException();
+                using(var image=Image.FromStream(src,false,false)){
+                    var format=image.RawFormat.Guid;
+                    if(format!=System.Drawing.Imaging.ImageFormat.Jpeg.Guid && format!=System.Drawing.Imaging.ImageFormat.Png.Guid &&
+                       format!=System.Drawing.Imaging.ImageFormat.Bmp.Guid)throw new InvalidDataException();
+                    if((long)image.Width*image.Height>40000000)throw new InvalidDataException();
+                    if(Array.IndexOf(image.PropertyIdList,274)>=0){
+                        int orientation=image.GetPropertyItem(274).Value[0];
+                        if(orientation>1 && orientation<=8)image.RotateFlip((RotateFlipType)new int[]{0,0,4,2,6,5,1,7,3}[orientation]);
+                    }
+                    int side=Math.Min(image.Width,image.Height);
+                    using(var thumb=new Bitmap(192,192))
+                    using(var output=new MemoryStream()){
+                        using(var g=Graphics.FromImage(thumb)){
+                            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                            g.PixelOffsetMode=PixelOffsetMode.HighQuality;
+                            g.DrawImage(image,new Rectangle(0,0,192,192),(image.Width-side)/2,(image.Height-side)/2,side,side,GraphicsUnit.Pixel);
+                        }
+                        thumb.Save(output,System.Drawing.Imaging.ImageFormat.Png);
+                        return output.ToArray();
+                    }
+                }
+            }
+        }
+        private bool SameProfile()
+        {
+            string key;
+            return !IsDisposed && token!="" && HubIdentity.Load(out key)==token && key==photoKey && !String.IsNullOrEmpty(key);
+        }
+        private void StorePhoto(string file)
+        {
+            if(!SameProfile())return;
+            byte[] data=file==null?null:Thumbnail(file);
+            if(!SameProfile())return;
+            string path=PhotoFile(photoKey);
+            if(data==null)File.Delete(path);
+            else {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+                try {
+                    File.WriteAllBytes(tmp,ProtectedData.Protect(data,Encoding.UTF8.GetBytes("photo:"+photoKey),DataProtectionScope.CurrentUser));
+                    if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);
+                } finally {if(File.Exists(tmp))File.Delete(tmp);}
+            }
+            photoStamp=DateTime.MinValue;
+            RefreshPhoto();
+        }
+        private void ChangePhoto(string file)
+        {
+            if(file==null && (!initials.HasPhoto || MessageBox.Show(this,"Να αφαιρεθεί η φωτογραφία από τη Nilly Suite σε αυτόν τον υπολογιστή;",
+                "Φωτογραφία προφίλ",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes))return;
+            try {StorePhoto(file);}
+            catch(Exception){
+                MessageBox.Show(this,file==null?"Δεν ήταν δυνατή η αφαίρεση της φωτογραφίας.":"Δεν ήταν δυνατή η αποθήκευση. Επίλεξε εικόνα JPG, PNG ή BMP έως 25 MB και 40 megapixel.",
+                    "Φωτογραφία προφίλ",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+        }
+        private static string DroppedPhoto(DragEventArgs e)
+        {
+            var files=e.Data.GetData(DataFormats.FileDrop) as string[];
+            return files!=null && files.Length==1?files[0]:null;
+        }
+        private void CreatePhotoButton()
+        {
+            if(HubIdentity.Load(out photoKey)!=token)photoKey="";
+            initials=new PhotoButton {Font=strong,BackColor=BackColor,ForeColor=accent,Well=well,Ring=accent,TabIndex=0};
+            Controls.Add(initials);
+            var hint=new ToolTip();
+            hint.SetToolTip(initials,"Επίλεξε ή σύρε φωτογραφία εδώ. Δεξί κλικ για αφαίρεση.");
+            initials.Disposed+=delegate {hint.Dispose();};
+            initials.Click+=delegate {
+                using(var picker=new OpenFileDialog{Title="Επιλογή φωτογραφίας προφίλ",Filter="Εικόνες|*.jpg;*.jpeg;*.png;*.bmp",RestoreDirectory=true}){
+                    if(picker.ShowDialog(this)==DialogResult.OK)ChangePhoto(picker.FileName);
+                }
+            };
+            initials.MouseUp+=delegate(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Right)ChangePhoto(null);};
+            initials.KeyDown+=delegate(object sender,KeyEventArgs e){if(e.KeyCode==Keys.Delete){e.SuppressKeyPress=true;ChangePhoto(null);}};
+            initials.DragEnter+=delegate(object sender,DragEventArgs e){
+                e.Effect=DroppedPhoto(e)==null?DragDropEffects.None:(e.AllowedEffect & DragDropEffects.Copy);
+            };
+            initials.DragDrop+=delegate(object sender,DragEventArgs e){var file=DroppedPhoto(e);if(file!=null)ChangePhoto(file);};
+            if(Thread.CurrentThread.GetApartmentState()==ApartmentState.STA)initials.AllowDrop=true;
+            RefreshPhoto();
+        }
+
+
         private bool revealEmail;
         private AkButton revealButton, editName;
-        private Label accountName, identityStatus, initials, sessionLabel, sessionUntil, storage, device, deviceName;
+        private Label accountName, identityStatus, sessionLabel, sessionUntil, storage, device, deviceName;
         private void UpdateEmail(){
             if(revealButton==null)return;
             input.Text=String.IsNullOrEmpty(email)?"":revealEmail?email:"•••••••• @ ••••••";
@@ -1268,13 +1542,7 @@ namespace NillyHub
         private void RenderMember(){
             if(accountName==null){
                 accountName=LabelFor(strong,ink);
-                initials=LabelFor(strong,accent);
-                initials.BackColor=well;
-                initials.TextAlign=ContentAlignment.MiddleCenter;
-                using(var circle=new GraphicsPath()){
-                    circle.AddEllipse(0,0,Px(54),Px(54));
-                    initials.Region=new Region(circle);
-                }
+                CreatePhotoButton();
                 identityStatus=LabelFor(small,muted);
                 revealButton=ButtonFor("Εμφάνιση",AkKind.Ghost,AkIcon.None);
                 revealButton.Click+=delegate {revealEmail=!revealEmail;UpdateEmail();};
@@ -1288,7 +1556,7 @@ namespace NillyHub
                 deviceName=LabelFor(strong,ink);
             }
             int x=Px(28),w=ClientSize.Width-2*x;
-            loginTab.Visible=signupTab.Visible=change.Visible=google.Visible=accept.Visible=false;
+            notice.Visible=loginTab.Visible=signupTab.Visible=change.Visible=google.Visible=accept.Visible=false;
             heading.Text="Ο λογαριασμός μου";
             heading.SetBounds(x,Px(82),w,Px(38));
             initials.SetBounds(x,Px(138),Px(54),Px(54));
@@ -1419,7 +1687,7 @@ namespace NillyHub
                 }
                 TextRenderer.DrawText(g,"ή",small,new Rectangle(cx-Px(16),cy-Px(12),Px(32),Px(24)),muted,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter);
             }
-            if(logo!=null)g.DrawImage(logo,Px(29),Px(21),Px(32),Px(32));
+            using(var brush=new SolidBrush(dark?ink:Color.Black))g.FillPath(brush,logo);
             TextRenderer.DrawText(g,token==""?"Nilly Suite":"Nilly Graphics",strong,new Rectangle(Px(68),Px(18),Px(165),Px(36)),ink,TextFormatFlags.VerticalCenter|TextFormatFlags.Left);
             if(token!="" && role=="admin")
             {
