@@ -679,12 +679,14 @@ namespace NillyHub
             b.MouseLeave+=delegate {over=false;b.Invalidate();};
             b.Paint+=delegate(object s,PaintEventArgs e) {
                 bool on=over || (keyboard && b.Focused);
+                bool exit=id=="logout";
+                var red=dark?Color.FromArgb(255,131,144):Color.FromArgb(182,34,53);
                 var g=e.Graphics;g.Clear(BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
                 if(on)using(var path=IconLoader.RoundRectF(0,0,260,44,12))
-                    using(var fill=new SolidBrush(hover))g.FillPath(fill,path);
-                TextRenderer.DrawText(g,caption,rowFont,new Rectangle(45,0,211,44),on?ink:(dark?Color.FromArgb(222,225,233):ink),TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
+                    using(var fill=new SolidBrush(exit?(dark?Color.FromArgb(65,35,43):Color.FromArgb(255,233,237)):hover))g.FillPath(fill,path);
+                TextRenderer.DrawText(g,caption,rowFont,new Rectangle(45,0,211,44),exit?red:on?ink:(dark?Color.FromArgb(222,225,233):ink),TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
                 g.TranslateTransform(24,22);
-                using(var p=new Pen(on?accent:(dark?Color.FromArgb(200,204,212):subtle),1.7f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round}){
+                using(var p=new Pen(exit?red:on?accent:(dark?Color.FromArgb(200,204,212):subtle),1.7f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round}){
                     switch(id) {
                     case "google":g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.DrawImage(AkButton.googleMark.Value,-10,-10,20,20);break;
                     case "email":
@@ -720,51 +722,22 @@ namespace NillyHub
         static string AliasPath(string key) {
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NillyHub","profiles",key,"display-name.bin");
         }
+        internal static void SaveName(string key,string name) {
+            var file=AliasPath(key);
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            string tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {
+                File.WriteAllBytes(tmp,ProtectedData.Protect(Encoding.UTF8.GetBytes(name),Encoding.UTF8.GetBytes(key),DataProtectionScope.CurrentUser));
+                if(File.Exists(file)) File.Replace(tmp,file,null);else File.Move(tmp,file);
+            }finally{if(File.Exists(tmp))File.Delete(tmp);}
+        }
         public static bool Settings(IntPtr owner,bool night,bool renameOnly=false){
             string key;
-            bool member=HubIdentity.Load(out key)!="";
-            using(var f=new Form()){
-                f.Text=member?"Ρυθμίσεις προφίλ":"Ρυθμίσεις";
-                f.ShowInTaskbar=false; f.StartPosition=FormStartPosition.CenterParent;
-                f.FormBorderStyle=FormBorderStyle.FixedDialog;f.MaximizeBox=f.MinimizeBox=false;
-                f.AutoScaleMode=AutoScaleMode.None; f.ClientSize=new Size(410,member?278:184);
-                f.BackColor=night?Color.FromArgb(30,32,39):Color.White;
-                f.ForeColor=night?Color.White:Color.FromArgb(26,32,40);
-                f.Font=new Font("Segoe UI",10f);
-                var title=new Label{Text=f.Text,Bounds=new Rectangle(22,16,370,32),Font=new Font("Segoe UI",14,FontStyle.Bold)};
-                var caption=new Label{Text="Όνομα εμφάνισης στη Nilly Suite",Bounds=new Rectangle(24,62,360,24),Visible=member};
-                var name=new TextBox{Text=member?DisplayName():"",MaxLength=32,Visible=member,Bounds=new Rectangle(24,90,362,30),Font=new Font("Segoe UI",11),BackColor=night?Color.FromArgb(37,40,49):Color.White,ForeColor=f.ForeColor};
-                int y=member?144:56;
-                var darkMode=new CheckBox{Visible=!renameOnly,Text="Σκούρο θέμα",Checked=night,Bounds=new Rectangle(24,y,340,32)};
-                var detail=new Label{Text=member?"Το όνομα αποθηκεύεται μόνο σε αυτόν τον υπολογιστή.":"Οι ρυθμίσεις επισκέπτη ισχύουν για αυτή τη συνεδρία.",Bounds=new Rectangle(24,y+36,370,28),Font=new Font("Segoe UI",9)};
-                var cancel=new AkButton{Text="Ακύρωση",Dark=night,Kind=AkKind.Secondary,Bounds=new Rectangle(118,f.Height-91,118,38),DialogResult=DialogResult.Cancel};
-                var save=new AkButton{Text="Αποθήκευση",Dark=night,Kind=AkKind.Primary,Bounds=new Rectangle(244,f.Height-91,142,38)};
-                save.Top=cancel.Top=f.ClientSize.Height-57;
-                save.Click+=delegate{
-                    string current;
-                    HubIdentity.Load(out current);
-                    if(current!=key){f.DialogResult=DialogResult.Cancel;return;}
-                    if(member && name.Modified){
-                        try {
-                            var file=AliasPath(key);
-                            Directory.CreateDirectory(Path.GetDirectoryName(file));
-                            string tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
-                            try{
-                                File.WriteAllBytes(tmp,ProtectedData.Protect(Encoding.UTF8.GetBytes(name.Text.Trim()),Encoding.UTF8.GetBytes(key),DataProtectionScope.CurrentUser));
-                                if(File.Exists(file)) File.Replace(tmp,file,null);else File.Move(tmp,file);
-                            }finally{if(File.Exists(tmp))File.Delete(tmp);}
-                        }catch(Exception){MessageBox.Show(f,"Δεν αποθηκεύτηκε το όνομα.",f.Text);return;}
-                    }
-                    f.DialogResult=DialogResult.OK;
-                };
-                if(renameOnly){
-                    title.Text=f.Text="Αλλαγή ονόματος";
-                    detail.Top=139; f.ClientSize=new Size(410,228);cancel.Top=save.Top=172;
-                }
-                f.Controls.AddRange(new Control[]{title,caption,name,darkMode,detail,cancel,save});
-                f.AcceptButton=save;f.CancelButton=cancel;
+            var stored=HubIdentity.Load(out key);
+            using(var f=new AccountDialog(night,1f,stored,null,null,key,renameOnly)){
+                if(owner==IntPtr.Zero)f.StartPosition=FormStartPosition.CenterScreen;
                 var result=owner==IntPtr.Zero?f.ShowDialog():f.ShowDialog(new SheetOwner{Handle=owner});
-                return result==DialogResult.OK && darkMode.Checked!=night;
+                return result==DialogResult.OK && f.SelectedDark!=night;
             }
         }
 
@@ -1002,7 +975,7 @@ namespace NillyHub
             Controls.Add(b);return b;
         }
         public AccountDialog(bool dark,float requestedScale,string stored,Action<string,string> saveSession,
-            Func<string,Dictionary<string,string>,Dictionary<string,object>> transport)
+            Func<string,Dictionary<string,string>,Dictionary<string,object>> transport,string settingsKey=null,bool renameOnly=false)
         {
             var area=Screen.FromPoint(Cursor.Position).WorkingArea;
             scale=Math.Min(requestedScale,Math.Min((area.Height-24)/646f,(area.Width-24)/458f));
@@ -1051,8 +1024,8 @@ namespace NillyHub
             signupTab.SetBounds(rail.Right-Px(4)-half,rail.Y+Px(4),half,Px(40));
             loginTab.TabIndex=0; signupTab.TabIndex=1;
             loginTab.BackColor=signupTab.BackColor=well;
-            loginTab.Click+=delegate{SwitchMode(false);};
-            signupTab.Click+=delegate{SwitchMode(true);};
+            loginTab.Click+=delegate{if(!editingProfile)SwitchMode(false);};
+            signupTab.Click+=delegate{if(!editingProfile)SwitchMode(true);};
             heading=LabelFor(large,ink);
             notice=LabelFor(regular,muted);
             caption=LabelFor(strong,ink);
@@ -1069,10 +1042,11 @@ namespace NillyHub
             terms.LinkClicked+=delegate {try {Process.Start("https://nillygraphics.com/terms-and-conditions/el/#free-software");} catch { }};
             logoutAll=new LinkLabel {Text="Αποσύνδεση από όλες τις συσκευές",Font=small,TabIndex=7,Visible=false,
                 LinkColor=muted,ActiveLinkColor=accent,TextAlign=ContentAlignment.MiddleCenter,LinkBehavior=LinkBehavior.HoverUnderline};
+            logoutAll.LinkColor=logoutAll.ActiveLinkColor=dark?Color.FromArgb(255,131,144):Color.FromArgb(182,34,53);
             logoutAll.LinkClicked+=delegate { if(!pending && token.Length>0 && MessageBox.Show(this,"Να αποσυνδεθείς από τη Nilly Suite σε όλες τις συσκευές;","Αποσύνδεση",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)Request("logout-all"); };
             adminAccounts=new LinkLabel {Text="Διαχείριση λογαριασμών ↗",Font=small,TabIndex=8,Visible=false,
                 LinkColor=accent,ActiveLinkColor=ink,TextAlign=ContentAlignment.MiddleCenter,LinkBehavior=LinkBehavior.HoverUnderline};
-            adminAccounts.LinkClicked+=delegate { try { Process.Start(new ProcessStartInfo("https://nillygraphics.com/wp-admin/users.php?page=nillyhub-accounts"){UseShellExecute=true}); } catch { } };
+            adminAccounts.LinkClicked+=delegate { if(!CanManageAccounts() || HubIdentity.Load()!=token)return; try { Process.Start(new ProcessStartInfo("https://nillygraphics.com/wp-admin/users.php?page=nillyhub-accounts"){UseShellExecute=true}); } catch { } };
             Controls.AddRange(new Control[]{input,accept,terms,logoutAll,adminAccounts});
             submit=ButtonFor("",AkKind.Primary,AkIcon.None);submit.TabIndex=4;
             change=ButtonFor("",AkKind.Ghost,AkIcon.ChevLeft);change.TabIndex=5;
@@ -1083,9 +1057,9 @@ namespace NillyHub
                 if(signup&&!accept.Checked){Warning("Για εγγραφή χρειάζεται αποδοχή των όρων.");return;}
                 email=input.Text.Trim(); Request("google-start");
             };
-            submit.Click+=delegate { Submit(); };
+            submit.Click+=delegate { if(!editingProfile)Submit(); };
             change.Click+=delegate {
-                if(pending)return;
+                if(editingProfile || pending)return;
                 if(token.Length>0){ Request("session");return; }
                 challenge=browserProof="";Render("");
             };
@@ -1099,6 +1073,7 @@ namespace NillyHub
             };
             FormClosed+=delegate {sessionPoll.Dispose();};
             Shown+=delegate {sessionPoll.Start();};
+            if(settingsKey!=null){ProfileSettings(settingsKey,renameOnly);return;}
             string intent=SuiteMenu.Intent;
             if(token=="" && intent=="register")signup=true;
             Shown+=delegate {
@@ -1145,6 +1120,82 @@ namespace NillyHub
             if(status.ForeColor==accent){ status.Text=registration!=""?"Η επιβεβαίωση ισχύει για 3 λεπτά.":signup&&challenge==""?googleReady?"Για την εγγραφή χρειάζεται επιβεβαίωση.":"Θα λάβεις έναν κωδικό επιβεβαίωσης στο email σου.":""; status.ForeColor=muted; }
         }
         private void Warning(string text) { status.Text=text; status.ForeColor=accent; }
+        internal bool SelectedDark;
+        private bool editingProfile;
+        private bool CanManageAccounts() {
+            if(role!="admin" || token.Length==0 || String.IsNullOrWhiteSpace(email))return false;
+            using(var sha=SHA256.Create()){
+                var digest=sha.ComputeHash(Encoding.UTF8.GetBytes(email.Trim().ToLowerInvariant()));
+                return Convert.ToBase64String(digest)=="KEGIk4b+59mY3rLIMh0nwSh+v6LW1yOcAQ+xxnG1mAg=";
+            }
+        }
+        private void ProfileSettings(string key,bool renameOnly) {
+            editingProfile=true;
+            bool member=key.Length!=0;
+            SelectedDark=dark;
+            Text=heading.Text=renameOnly?"Αλλαγή ονόματος":member?"Ρυθμίσεις προφίλ":"Ρυθμίσεις";
+            int x=Px(30),w=ClientSize.Width-2*x;
+            heading.SetBounds(x,Px(84),w,Px(40));
+            google.Visible=terms.Visible=accept.Visible=false;
+            caption.Visible=input.Visible=notice.Visible=member;
+            if(member) {
+                caption.Text=input.AccessibleName="Όνομα εμφάνισης";
+                caption.SetBounds(x,Px(143),w,Px(25));
+                field=new Rectangle(x,Px(174),w,Px(50));
+                input.MaxLength=32;
+                input.Text=SuiteMenu.DisplayName();input.Modified=false;input.TabIndex=0;
+                input.SetBounds(x+Px(43),field.Y+(field.Height-input.PreferredHeight)/2,w-Px(58),input.PreferredHeight);
+                notice.Text="Το όνομα ισχύει σε όλη τη Nilly Suite σε αυτόν τον υπολογιστή.";
+                notice.Font=small;
+                notice.SetBounds(x,Px(229),w,Px(41));
+            }
+            int y=member?281:144;
+            loginTab.Visible=signupTab.Visible=!renameOnly;
+            if(!renameOnly){
+                var section=LabelFor(strong,ink);
+                section.Text="Θέμα εφαρμογής";
+                section.SetBounds(x,Px(y),w,Px(26));
+                loginTab.Text="Φωτεινό";loginTab.Icon=AkIcon.Sun;
+                signupTab.Text="Σκούρο";signupTab.Icon=AkIcon.Moon;
+                loginTab.TabIndex=1;signupTab.TabIndex=2;
+                loginTab.SetBounds(x,Px(y+33),Px(193),Px(46));
+                signupTab.SetBounds(x+Px(205),Px(y+33),w-Px(205),Px(46));
+                Action<bool> select=delegate(bool night){
+                    SelectedDark=night;
+                    loginTab.Kind=night?AkKind.Secondary:AkKind.AccentOutline;
+                    signupTab.Kind=night?AkKind.AccentOutline:AkKind.Secondary;
+                    loginTab.AccessibleDescription=night?"":"Επιλεγμένο";
+                    signupTab.AccessibleDescription=night?"Επιλεγμένο":"";
+                    loginTab.Invalidate();signupTab.Invalidate();
+                };
+                loginTab.Click+=delegate{select(false);};
+                signupTab.Click+=delegate{select(true);};
+                select(dark);
+                y+=80;
+            }
+            status.SetBounds(x,Px(y+2),w,Px(31));
+            change.Text="Ακύρωση";change.Kind=AkKind.Secondary;change.Icon=AkIcon.None;
+            change.DialogResult=DialogResult.Cancel;change.TabIndex=4;
+            change.SetBounds(x,Px(y+36),Px(155),Px(46));
+            submit.Text="Αποθήκευση";submit.TabIndex=3;
+            submit.SetBounds(x+Px(167),Px(y+36),w-Px(167),Px(46));
+            submit.Click+=delegate {
+                string current;
+                if(HubIdentity.Load(out current)!=token || current!=key){DialogResult=DialogResult.Cancel;return;}
+                if(member && input.Modified) {
+                    var value=input.Text.Trim();
+                    if(value.Length==0){Warning("Συμπλήρωσε ένα όνομα εμφάνισης.");input.Focus();return;}
+                    try {SuiteMenu.SaveName(key,value);}
+                    catch(Exception){Warning("Δεν αποθηκεύτηκε το όνομα. Δοκίμασε ξανά.");return;}
+                }
+                DialogResult=DialogResult.OK;
+            };
+            ClientSize=new Size(Width,Px(y+109));
+            using(var rounded=IconLoader.RoundRectF(0,0,Width,Height,Px(20)))Region=new Region(rounded);
+            AcceptButton=submit;
+            Shown+=delegate{if(member){input.Focus();input.SelectionStart=input.TextLength;input.SelectionLength=0;}};
+        }
+
         private bool revealEmail;
         private AkButton revealButton, editName;
         private Label accountName, identityStatus, initials, sessionLabel, sessionUntil, storage, device, deviceName;
@@ -1209,12 +1260,12 @@ namespace NillyHub
             sessionUntil.SetBounds(x+w/2,Px(321),w/2,Px(25));
             storage.Text="Κοινή σύνδεση στη Nilly Suite. Οι ρυθμίσεις σου αποθηκεύονται στο προφίλ σου σε αυτή τη συσκευή.";
             storage.SetBounds(x,Px(359),w,Px(50));
-            submit.Kind=AkKind.Secondary;submit.Icon=AkIcon.Unlock;
+            submit.Kind=AkKind.Danger;submit.Icon=AkIcon.Unlock;
             submit.Text="Αποσύνδεση από αυτόν τον υπολογιστή";
             submit.SetBounds(x,Px(428),w,Px(45)); AcceptButton=null;
             logoutAll.Visible=true;logoutAll.SetBounds(x,Px(478),w,Px(32));
             terms.Visible=true;terms.Text="Όροι και απόρρητο ↗";
-            bool admin=role=="admin";adminAccounts.Visible=admin;
+            bool admin=CanManageAccounts();adminAccounts.Visible=admin;
             terms.SetBounds(x,Px(524),admin?Px(156):w,Px(26));
             if(admin)adminAccounts.SetBounds(x+Px(158),Px(524),w-Px(158),Px(26));
             status.Text="";status.TextAlign=ContentAlignment.MiddleCenter;
@@ -1239,7 +1290,7 @@ namespace NillyHub
             heading.Text=consent?"Ολοκλήρωση εγγραφής":member?"Ο λογαριασμός μου":browser?"Σύνδεση με Google":verify?"Έλεγξε το email σου":signup?"Δημιουργία λογαριασμού":"Καλώς ήρθες";
             int top=tabs?151:86;
             heading.SetBounds(x,Px(top),w,Px(38));
-            bool isAdmin=member && role=="admin";
+            bool isAdmin=member && CanManageAccounts();
             notice.Text=consent?"Η ταυτότητά σου επιβεβαιώθηκε. Αποδέξου τους όρους για να δημιουργήσεις λογαριασμό και να συνδεθείς.":member?("Nilly Graphics  /  NillyHub"+(isAdmin?"  ·  Διαχειριστής":"")):browser?"Ολοκλήρωσε τη σύνδεση στον browser και γράψε εδώ τον κωδικό που εμφανίζεται στο nillygraphics.com.":verify?"Στείλαμε έναν κωδικό στο "+email:
                 googleReady?(signup?"Δημιούργησε δωρεάν λογαριασμό με το email σου ή με Google.":"Συνδέσου με κωδικό μίας χρήσης στο email σου ή με τον λογαριασμό σου Google."):
                 signup?"Με το email σου δημιουργείς δωρεάν λογαριασμό Nilly Graphics.":"Συνδέσου με τον λογαριασμό Nilly Graphics μέσω email, χωρίς κωδικό πρόσβασης.";
@@ -1261,7 +1312,7 @@ namespace NillyHub
             if(consent||(tabs&&signup)){accept.SetBounds(x,Px(y),w,Px(28));y+=36;}
             submit.Text=consent?"Εγγραφή και σύνδεση":member?"Αποσύνδεση":verify?"Επιβεβαίωση κωδικού":"Συνέχεια με email";
             submit.Icon=member?AkIcon.Unlock:AkIcon.None;
-            submit.Kind=member?AkKind.Secondary:AkKind.Primary;
+            submit.Kind=member?AkKind.Danger:AkKind.Primary;
             submit.SetBounds(x,Px(y+9),w,Px(48));
             y+=65;
             google.Visible=tabs&&googleReady;
@@ -1315,7 +1366,7 @@ namespace NillyHub
                 TextRenderer.DrawText(g,"ή",small,new Rectangle(cx-Px(16),cy-Px(12),Px(32),Px(24)),muted,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter);
             }
             if(logo!=null)g.DrawImage(logo,Px(29),Px(21),Px(32),Px(32));
-            TextRenderer.DrawText(g,"Nilly Graphics",strong,new Rectangle(Px(68),Px(18),Px(165),Px(36)),ink,TextFormatFlags.VerticalCenter|TextFormatFlags.Left);
+            TextRenderer.DrawText(g,token==""?"Nilly Suite":"Nilly Graphics",strong,new Rectangle(Px(68),Px(18),Px(165),Px(36)),ink,TextFormatFlags.VerticalCenter|TextFormatFlags.Left);
             if(token!="" && role=="admin")
             {
                 Rectangle br=new Rectangle(Width-Px(168),Px(24),Px(102),Px(24));
@@ -1333,9 +1384,10 @@ namespace NillyHub
             using(var line=new Pen(input.Focused&&!input.ReadOnly?accent:edge,Math.Max(1f,scale)))
             using(var outline=IconLoader.RoundRectF(field.X,field.Y,field.Width-1,field.Height-1,Px(11)))
             {
-                if(loginTab.Visible)using(var track=IconLoader.RoundRectF(rail.X,rail.Y,rail.Width,rail.Height,Px(12)))g.FillPath(bg,track);
+                if(!editingProfile && loginTab.Visible)using(var track=IconLoader.RoundRectF(rail.X,rail.Y,rail.Width,rail.Height,Px(12)))g.FillPath(bg,track);
                 g.FillPath(bg,outline);g.DrawPath(line,outline);
-                if(challenge.Length>0)AkDraw.DrawIcon(g,AkIcon.Lock,field.Left+Px(23),field.Top+Px(25),Px(16),muted);
+                if(editingProfile)AkDraw.DrawIcon(g,AkIcon.Person,field.Left+Px(23),field.Top+Px(25),Px(18),muted);
+                else if(challenge.Length>0)AkDraw.DrawIcon(g,AkIcon.Lock,field.Left+Px(23),field.Top+Px(25),Px(16),muted);
                 else using(var p=new Pen(muted,1.35f*scale))
                 {
                     int x=field.Left+Px(15),y=field.Top+Px(19);
