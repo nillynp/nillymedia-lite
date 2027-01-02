@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace NillyShellAI
 {
-    // One immutable scope per process. A change of Hub account requires closing Shell first.
+    // One immutable scope per process. Never reuse private data across accounts.
     internal static class AccountScope
     {
         private static string key = "guest-v2";
@@ -15,17 +15,11 @@ namespace NillyShellAI
         internal static bool CanPersist { get { return SignedIn && DateTime.UtcNow < Expires; } }
         internal static bool SignedIn { get { return key!="guest-v2"; } }
 
-        // Every running Shell holds one byte. A profile change must also hold all
-        // other slots. Hub uses an exclusive file handle for its account dialog.
+        // App profile readers may coexist. Serialize only interactive changes to the shared session.
         private static readonly long Slot=System.Diagnostics.Process.GetCurrentProcess().Id;
         internal static bool Change(FileStream lease, Func<bool> show)
         {
-            lease.Lock(0,Slot);
-            try {
-                lease.Lock(Slot+1,long.MaxValue-Slot-1);
-                try { return show(); }
-                finally { lease.Unlock(Slot+1,long.MaxValue-Slot-1); }
-            } finally { lease.Unlock(0,Slot); }
+            return show();
         }
 
         internal static FileStream Open(string local,bool allowGuestFallback=false)

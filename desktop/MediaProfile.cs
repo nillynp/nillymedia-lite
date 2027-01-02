@@ -126,7 +126,7 @@ namespace NillyMediaLite
                 return;
             }
             
-            if(!available) MessageBox.Show(this,"Κλείσε τις άλλες εφαρμογές της σουίτας που χρησιμοποιούν τον λογαριασμό και δοκίμασε ξανά.","NillyMedia Lite");
+            if(!available) MessageBox.Show(this,"Δεν ήταν δυνατή η πρόσβαση στο τοπικό προφίλ. Δοκίμασε ξανά.","NillyMedia Lite");
         }
     }
 }

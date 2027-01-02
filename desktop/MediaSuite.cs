@@ -72,17 +72,15 @@ namespace NillyMediaLite {
                 _btnPlaylistToggle.Content=compact?MakeIcon(ICO_LIST,FgText,false):MakeIconLabel(ICO_LIST,"Λίστα",FgText,false);
             };
         }
-        private void ShowAccountMenu(){
-            var menu=NillyHub.HubMenuColors.CreateMenu(_dark,new System.Drawing.Font("Segoe UI",10f));
-            var header=menu.Items.Add(Member?"Nilly Graphics   ·   Συνδεδεμένος":"Nilly Graphics   ·   Επισκέπτης");
-            header.ForeColor=System.Drawing.Color.FromArgb(252,150,31);
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add(Member?"Ο λογαριασμός μου":"Σύνδεση / Εγγραφή",null,delegate {Dispatcher.BeginInvoke(new Action(ManageAccount));});
-            menu.Items.Add(_dark?"Φωτεινό θέμα":"Σκούρο θέμα",null,delegate{ChangeTheme();});
-            foreach(Forms.ToolStripItem item in menu.Items)if(!(item is Forms.ToolStripSeparator))item.Padding=new Forms.Padding(10,9,10,9);
-            menu.Closed+=delegate {Dispatcher.BeginInvoke(new Action(menu.Dispose));};
-            var point=_account.PointToScreen(new Point(_account.ActualWidth,_account.ActualHeight+4));
-            menu.Show(new System.Drawing.Point((int)point.X-menu.PreferredSize.Width,(int)point.Y));
+        private void ShowAccountMenu() {
+            var point=_account.PointToScreen(new Point(_account.ActualWidth,_account.ActualHeight+8));
+            var owner=new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            NillyHub.SuiteMenu.ShowAt(owner,(int)point.X,(int)point.Y,_dark,delegate(string id) {
+                Dispatcher.BeginInvoke(new Action(delegate {
+                    if(id=="settings"){if(NillyHub.SuiteMenu.Settings(owner,_dark))ChangeTheme();return;}
+                    NillyHub.SuiteMenu.Dispatch(id,ManageAccount,ChangeTheme);
+                }));
+            });
         }
         private FrameworkElement Waveform(Button badge){
             var box=new Viewbox{Height=116,MaxWidth=440,StretchDirection=StretchDirection.DownOnly};
