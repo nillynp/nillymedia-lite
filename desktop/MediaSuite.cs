@@ -70,7 +70,7 @@ namespace NillyMediaLite {
             var owner=new System.Windows.Interop.WindowInteropHelper(this).Handle;
             NillyHub.SuiteMenu.ShowAt(owner,(int)point.X,(int)point.Y,_dark,delegate(string id) {
                 Dispatcher.BeginInvoke(new Action(delegate {
-                    if(id=="settings"){if(NillyHub.SuiteMenu.Settings(owner,_dark))ChangeTheme();return;}
+                    if(id=="settings"){NillyHub.SuiteMenu.Settings(owner,_dark,false,SetPalette);return;}
                     NillyHub.SuiteMenu.Dispatch(id,ManageAccount,ChangeTheme);
                 }));
             });

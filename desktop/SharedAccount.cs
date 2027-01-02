@@ -731,13 +731,29 @@ namespace NillyHub
                 if(File.Exists(file)) File.Replace(tmp,file,null);else File.Move(tmp,file);
             }finally{if(File.Exists(tmp))File.Delete(tmp);}
         }
-        public static bool Settings(IntPtr owner,bool night,bool renameOnly=false){
+        internal static void SaveTheme(string key,bool night) {
+            var path=Path.Combine(Path.GetDirectoryName(AliasPath(key)),"suite.theme");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {
+                File.WriteAllText(temp,night?"dark":"light",Encoding.ASCII);
+                if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
+            }finally{if(File.Exists(temp))File.Delete(temp);}
+        }
+        public static bool Settings(IntPtr owner,bool night,bool renameOnly=false,Action<bool> preview=null){
             string key;
             var stored=HubIdentity.Load(out key);
             using(var f=new AccountDialog(night,1f,stored,null,null,key,renameOnly)){
                 if(owner==IntPtr.Zero)f.StartPosition=FormStartPosition.CenterScreen;
-                var result=owner==IntPtr.Zero?f.ShowDialog():f.ShowDialog(new SheetOwner{Handle=owner});
-                return result==DialogResult.OK && f.SelectedDark!=night;
+                f.PreviewTheme=preview;
+                bool accepted=false;
+                try {
+                    var result=owner==IntPtr.Zero?f.ShowDialog():f.ShowDialog(new SheetOwner{Handle=owner});
+                    accepted=result==DialogResult.OK;
+                    return accepted && f.SelectedDark!=night;
+                } finally {
+                    if(!accepted && preview!=null && f.SelectedDark!=night)preview(night);
+                }
             }
         }
 
@@ -773,7 +789,7 @@ namespace NillyHub
                 return false;
             }
         }
-        internal static void Open(Control anchor,bool dark,Action manage,Action theme) {
+        internal static void Open(Control anchor,bool dark,Action manage,Action theme,Action<bool> preview=null) {
             if(active!=null && !active.IsDisposed){active.Close();return;}
             var owner=anchor.FindForm();
             if(owner==null || owner.IsDisposed)return;
@@ -798,7 +814,7 @@ namespace NillyHub
                 anchor.BeginInvoke((Action)delegate {
                     if(anchor.IsDisposed)return;
                     anchor.Focus();
-                    if(id=="settings"){if(Settings(owner.Handle,dark))theme();return;}
+                    if(id=="settings"){if(Settings(owner.Handle,dark,false,preview) && theme!=null)theme();return;}
                     Dispatch(id,manage,theme);
                 });
             };
@@ -949,15 +965,16 @@ namespace NillyHub
         private string browserProof="";
         private bool googleReady;
         private readonly ConsentBox accept;
-        private readonly LinkLabel terms,logoutAll,adminAccounts;
+        private readonly LinkLabel terms,logoutAll;
+        private LinkLabel adminAccounts;
         private readonly Action<string,string> save;
         private readonly Func<string,Dictionary<string,string>,Dictionary<string,object>> post;
         private string token,email="",challenge="",role="";
         private bool signup,pending,googleChecked;
         private string registration="";
         private readonly float scale;
-        private readonly bool dark;
-        private readonly Color ink,muted,edge,well,accent;
+        private bool dark;
+        private Color ink,muted,edge,well,accent;
         private readonly Font strong,regular,large,small,badgeFont;
         private readonly Bitmap logo;
         private Rectangle field,rail;
@@ -997,12 +1014,7 @@ namespace NillyHub
             StartPosition=FormStartPosition.CenterParent;ShowInTaskbar=false;
             Text="Nilly Graphics · Λογαριασμός";
             DoubleBuffered=true;
-            BackColor=dark?Color.FromArgb(26,28,33):Color.White;
-            ink=dark?Color.FromArgb(247,248,251):Color.FromArgb(21,24,31);
-            muted=dark?Color.FromArgb(178,184,197):Color.FromArgb(82,90,105);
-            edge=dark?Color.FromArgb(63,68,79):Color.FromArgb(203,209,221);
-            well=dark?Color.FromArgb(16,18,22):Color.FromArgb(244,246,250);
-            accent=dark?Color.FromArgb(255,168,62):Color.FromArgb(153,76,0);
+            SetPalette(dark);
             strong=new Font("Segoe UI",Px(14),FontStyle.Bold,GraphicsUnit.Pixel);
             regular=new Font("Segoe UI",Px(15),FontStyle.Regular,GraphicsUnit.Pixel);
             small=new Font("Segoe UI",Px(13),FontStyle.Regular,GraphicsUnit.Pixel);
@@ -1044,10 +1056,7 @@ namespace NillyHub
                 LinkColor=muted,ActiveLinkColor=accent,TextAlign=ContentAlignment.MiddleCenter,LinkBehavior=LinkBehavior.HoverUnderline};
             logoutAll.LinkColor=logoutAll.ActiveLinkColor=dark?Color.FromArgb(255,131,144):Color.FromArgb(182,34,53);
             logoutAll.LinkClicked+=delegate { if(!pending && token.Length>0 && MessageBox.Show(this,"Να αποσυνδεθείς από τη Nilly Suite σε όλες τις συσκευές;","Αποσύνδεση",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)Request("logout-all"); };
-            adminAccounts=new LinkLabel {Text="Διαχείριση λογαριασμών ↗",Font=small,TabIndex=8,Visible=false,
-                LinkColor=accent,ActiveLinkColor=ink,TextAlign=ContentAlignment.MiddleCenter,LinkBehavior=LinkBehavior.HoverUnderline};
-            adminAccounts.LinkClicked+=delegate { if(!CanManageAccounts() || HubIdentity.Load()!=token)return; try { Process.Start(new ProcessStartInfo("https://nillygraphics.com/wp-admin/users.php?page=nillyhub-accounts"){UseShellExecute=true}); } catch { } };
-            Controls.AddRange(new Control[]{input,accept,terms,logoutAll,adminAccounts});
+            Controls.AddRange(new Control[]{input,accept,terms,logoutAll});
             submit=ButtonFor("",AkKind.Primary,AkIcon.None);submit.TabIndex=4;
             change=ButtonFor("",AkKind.Ghost,AkIcon.ChevLeft);change.TabIndex=5;
             google=ButtonFor("Συνέχεια με Google",AkKind.Secondary,AkIcon.Google);
@@ -1120,10 +1129,49 @@ namespace NillyHub
             if(status.ForeColor==accent){ status.Text=registration!=""?"Η επιβεβαίωση ισχύει για 3 λεπτά.":signup&&challenge==""?googleReady?"Για την εγγραφή χρειάζεται επιβεβαίωση.":"Θα λάβεις έναν κωδικό επιβεβαίωσης στο email σου.":""; status.ForeColor=muted; }
         }
         private void Warning(string text) { status.Text=text; status.ForeColor=accent; }
+        internal Action<bool> PreviewTheme;
+        private void SetPalette(bool dark){
+            this.dark=dark;
+            BackColor=dark?Color.FromArgb(26,28,33):Color.White;
+            ink=dark?Color.FromArgb(247,248,251):Color.FromArgb(21,24,31);
+            muted=dark?Color.FromArgb(178,184,197):Color.FromArgb(82,90,105);
+            edge=dark?Color.FromArgb(63,68,79):Color.FromArgb(203,209,221);
+            well=dark?Color.FromArgb(16,18,22):Color.FromArgb(244,246,250);
+            accent=dark?Color.FromArgb(255,168,62):Color.FromArgb(153,76,0);
+        }
+        private void Preview(bool night){
+            if(SelectedDark==night)return;
+            SelectedDark=night;
+            SuspendLayout();
+            try {
+                SetPalette(night);
+                foreach(Control c in Controls) {
+                    var b=c as AkButton;
+                    if(b!=null){b.Dark=night;b.BackColor=BackColor;}
+                    if(c is Label){c.BackColor=BackColor;c.ForeColor=(c==notice || c==status)?muted:ink;}
+                }
+                input.BackColor=well;input.ForeColor=ink;
+                loginTab.BackColor=signupTab.BackColor=BackColor;
+                Invalidate(true);
+            } finally { ResumeLayout(true); }
+            if(PreviewTheme!=null)PreviewTheme(night);
+        }
         internal bool SelectedDark;
         private bool editingProfile;
+        private void ManagementLink(bool allowed) {
+            if(!allowed){
+                if(adminAccounts!=null){adminAccounts.Dispose();adminAccounts=null;}
+                return;
+            }
+            if(adminAccounts!=null)return;
+            adminAccounts=new LinkLabel {Text="Διαχείριση λογαριασμών ↗",Font=small,TabIndex=8,Visible=false,
+                LinkColor=accent,ActiveLinkColor=ink,TextAlign=ContentAlignment.MiddleCenter,LinkBehavior=LinkBehavior.HoverUnderline};
+            adminAccounts.LinkClicked+=delegate { if(!CanManageAccounts() || HubIdentity.Load()!=token)return; try { Process.Start(new ProcessStartInfo("https://nillygraphics.com/wp-admin/users.php?page=nillyhub-accounts"){UseShellExecute=true}); } catch { } };
+            Controls.Add(adminAccounts);
+            adminAccounts.Visible=true;
+        }
         private bool CanManageAccounts() {
-            if(role!="admin" || token.Length==0 || String.IsNullOrWhiteSpace(email))return false;
+            if(role!="admin" || token.Length==0 || HubIdentity.Load()!=token || String.IsNullOrWhiteSpace(email))return false;
             using(var sha=SHA256.Create()){
                 var digest=sha.ComputeHash(Encoding.UTF8.GetBytes(email.Trim().ToLowerInvariant()));
                 return Convert.ToBase64String(digest)=="KEGIk4b+59mY3rLIMh0nwSh+v6LW1yOcAQ+xxnG1mAg=";
@@ -1132,7 +1180,7 @@ namespace NillyHub
         private void ProfileSettings(string key,bool renameOnly) {
             editingProfile=true;
             bool member=key.Length!=0;
-            SelectedDark=dark;
+            bool initialDark=SelectedDark=dark;
             Text=heading.Text=renameOnly?"Αλλαγή ονόματος":member?"Ρυθμίσεις προφίλ":"Ρυθμίσεις";
             int x=Px(30),w=ClientSize.Width-2*x;
             heading.SetBounds(x,Px(84),w,Px(40));
@@ -1161,7 +1209,7 @@ namespace NillyHub
                 loginTab.SetBounds(x,Px(y+33),Px(193),Px(46));
                 signupTab.SetBounds(x+Px(205),Px(y+33),w-Px(205),Px(46));
                 Action<bool> select=delegate(bool night){
-                    SelectedDark=night;
+                    Preview(night);
                     loginTab.Kind=night?AkKind.Secondary:AkKind.AccentOutline;
                     signupTab.Kind=night?AkKind.AccentOutline:AkKind.Secondary;
                     loginTab.AccessibleDescription=night?"":"Επιλεγμένο";
@@ -1170,6 +1218,7 @@ namespace NillyHub
                 };
                 loginTab.Click+=delegate{select(false);};
                 signupTab.Click+=delegate{select(true);};
+                loginTab.BackColor=signupTab.BackColor=BackColor;
                 select(dark);
                 y+=80;
             }
@@ -1187,6 +1236,11 @@ namespace NillyHub
                     if(value.Length==0){Warning("Συμπλήρωσε ένα όνομα εμφάνισης.");input.Focus();return;}
                     try {SuiteMenu.SaveName(key,value);}
                     catch(Exception){Warning("Δεν αποθηκεύτηκε το όνομα. Δοκίμασε ξανά.");return;}
+                }
+                if(member && !renameOnly && SelectedDark!=initialDark) {
+                    try {SuiteMenu.SaveTheme(key,SelectedDark);}
+                    catch(IOException){Warning("Δεν αποθηκεύτηκε το θέμα. Δοκίμασε ξανά.");return;}
+                    catch(UnauthorizedAccessException){Warning("Δεν αποθηκεύτηκε το θέμα. Έλεγξε τα δικαιώματα.");return;}
                 }
                 DialogResult=DialogResult.OK;
             };
@@ -1265,7 +1319,7 @@ namespace NillyHub
             submit.SetBounds(x,Px(428),w,Px(45)); AcceptButton=null;
             logoutAll.Visible=true;logoutAll.SetBounds(x,Px(478),w,Px(32));
             terms.Visible=true;terms.Text="Όροι και απόρρητο ↗";
-            bool admin=CanManageAccounts();adminAccounts.Visible=admin;
+            bool admin=CanManageAccounts();ManagementLink(admin);
             terms.SetBounds(x,Px(524),admin?Px(156):w,Px(26));
             if(admin)adminAccounts.SetBounds(x+Px(158),Px(524),w-Px(158),Px(26));
             status.Text="";status.TextAlign=ContentAlignment.MiddleCenter;
@@ -1333,7 +1387,7 @@ namespace NillyHub
             if(showChange){ change.SetBounds(x,curY,w,Px(36)); curY+=Px(42); }
             logoutAll.Visible=member;
             if(member){ logoutAll.SetBounds(x,curY,w,Px(24)); curY+=Px(28); }
-            adminAccounts.Visible=isAdmin;
+            ManagementLink(isAdmin);
             if(isAdmin)
             {
                 adminAccounts.SetBounds(x,curY+Px(2),w,Px(24));
