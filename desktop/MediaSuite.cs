@@ -12,11 +12,9 @@ using Forms=System.Windows.Forms;
 namespace NillyMediaLite {
     internal sealed partial class MainWindow {
         private bool _dark=true;
-        private Button _hero,_account,_themeButton,_openHero;
+        private Button _hero,_account,_openHero;
         private Border _videoHost;
         private const string Person="M8,8 A3.5,3.5 0 1 1 8.01,8 M1,17 C1,9 15,9 15,17";
-        private const string Sun="M8,12 A4,4 0 1 1 8.01,12 M8,0 V2 M8,14 V16 M0,8 H2 M14,8 H16 M2,2 L3.5,3.5 M12.5,12.5 L14,14 M2,14 L3.5,12.5 M12.5,3.5 L14,2";
-        private const string Moon="M7,1 A7,7 0 1 0 15,10 A7,7 0 0 1 7,1Z";
         private void SetPalette(bool dark){
             _dark=dark;
             var brushes=new[]{BgWindow,BgBar,BgCard,BgBtn,FgText,FgMuted,BorderSub,AccentGreen,AccentDanger,AccentDangerBg,AccentDangerBd};
@@ -29,8 +27,6 @@ namespace NillyMediaLite {
                 list.Resources[SystemColors.InactiveSelectionHighlightBrushKey]=BgBtn.Clone();
                 list.Resources[SystemColors.InactiveSelectionHighlightTextBrushKey]=FgText.Clone();
             }
-            _themeButton.Content=MakeIcon(dark?Sun:Moon,FgText,false);
-            SetHint(_themeButton,dark?"Φωτεινό θέμα":"Σκούρο θέμα",null);
             Native.SetDarkTitleBar(this,dark);
         }
         private void AddBrand(StackPanel row){
@@ -50,9 +46,6 @@ namespace NillyMediaLite {
             SizeChanged+=delegate{logo.Visibility=ActualWidth<910?Visibility.Collapsed:Visibility.Visible;};
         }
         private void AddAccount(StackPanel row,Button open){
-            _themeButton=MakePillBtn(MakeIcon(Sun,FgText,false),36,false);
-            _themeButton.Click+=delegate{ChangeTheme();};
-            row.Children.Add(_themeButton);
             var symbols=new StackPanel{Orientation=Orientation.Horizontal};
             var disk=new Border{Width=34,Height=34,CornerRadius=new CornerRadius(17),BorderThickness=new Thickness(1),
                 BorderBrush=_owner==""?FgMuted:AccentAmber,Background=BgBtn};
